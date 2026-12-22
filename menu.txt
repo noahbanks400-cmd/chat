@@ -273,6 +273,8 @@
     else if (m.type === "channels") { channels = m.list; renderNav(); renderSettings(); if (!channels.includes(channelName)) join("general", $("nav button")); }
     else if (m.type === "settings") { mod = m; renderSettings(); }
     else if (m.type === "icon") { icons_[code] = m.icon; try { localStorage.setItem("chatMenuIcons", JSON.stringify(icons_)); } catch {} listServers(); }
+    else if (m.type === "banned") { socket.onclose = null; restart(""); }
+    else if (m.type === "deleted") { socket.onclose = null; $("#leave").click(); }
     else if (m.type === "blocked") note("Message blocked by chat moderation.");
     else if (m.type === "pong") waiting = false;
     else if (m.type === "people") { people = m.list; renderPeople(); renderSettings(); }

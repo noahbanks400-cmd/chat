@@ -49,7 +49,7 @@ export default {
     if (url.pathname === "/admin/api") {
       const given = request.headers.get("x-key") || (await request.text());
       if (!env.ADMIN_KEY || given !== encodeURIComponent(env.ADMIN_KEY)) return new Response("No", { status: 403, headers: CORS });
-      return Response.json(await global().admin(url.searchParams.get("action"), url.searchParams.get("pid")), { headers: CORS });
+      return Response.json(await global().admin(url.searchParams.get("action"), url.searchParams.get("pid"), Number(url.searchParams.get("hours"))), { headers: CORS });
     }
     if (url.pathname === "/account" && request.method === "POST") {
       const body = await request.text();
@@ -79,7 +79,7 @@ export class ChatRoom extends DurableObject {
   async who(session) {
     const s = await this.ctx.storage.get("sess:" + session);
     const a = s && (await this.ctx.storage.get("acct:" + s.pid));
-    return a && a.ver === s.ver ? { pid: a.pid, name: a.name } : null;
+    return a && a.ver === s.ver && !(a.banned > Date.now()) ? { pid: a.pid, name: a.name } : null;
   }
 
   async account({ action, session, username, password, newPassword, data, oldToken }) {
@@ -123,6 +123,7 @@ export class ChatRoom extends DurableObject {
       }
       a.fails = 0;
       await store.put("acct:" + a.pid, a);
+      if (a.banned > Date.now()) return fail(a.banned > 4e12 ? "This account is banned." : "Banned until " + new Date(a.banned).toUTCString());
       return open(a);
     }
     const me = await this.who(session);
@@ -170,10 +171,62 @@ export class ChatRoom extends DurableObject {
     return { plus: await this.isPlus(pid), requested: !!req };
   }
 
-  async admin(action, pid) {
+  room(name) {
+    return this.env.ROOMS.get(this.env.ROOMS.idFromName(name));
+  }
+
+  async register(name, owner) {
+    await this.ctx.storage.put("srv:" + name, owner);
+  }
+
+  async admin(action, pid, hours) {
+    const store = this.ctx.storage;
+    if (action === "ban" || action === "unban") {
+      const a = await store.get("acct:" + pid);
+      if (a) {
+        a.banned = action === "unban" ? 0 : hours > 0 ? Date.now() + hours * 3600000 : 8e12;
+        await store.put("acct:" + pid, a);
+        if (action === "ban") for (const key of (await store.list({ prefix: "srv:" })).keys()) await this.room(key.slice(4)).eject(pid);
+      }
+      action = "users";
+    }
+    if (action === "users") {
+      const all = [...(await store.list({ prefix: "acct:" })).values()];
+      return Promise.all(all.map(async (a) => ({ pid: a.pid, name: a.name, banned: a.banned > Date.now() ? a.banned : 0, plus: await this.isPlus(a.pid) })));
+    }
+    if (action === "delserver") {
+      await this.room(pid).wipe();
+      await store.delete("srv:" + pid);
+      action = "servers";
+    }
+    if (action === "servers") {
+      const all = [...(await store.list({ prefix: "srv:" }))];
+      return Promise.all(all.map(async ([key, owner]) => ({ name: key.slice(4), owner: (await store.get("acct:" + owner))?.name || "unknown", online: await this.room(key.slice(4)).online() })));
+    }
     if (action === "remove") await this.ctx.storage.delete(["req:" + pid, "plus:" + pid]);
     const list = [...(await this.ctx.storage.list({ prefix: "req:" })).values()];
     return Promise.all(list.map(async (r) => ({ ...r, plus: await this.isPlus(r.pid) })));
+  }
+
+  online() {
+    return new Set(this.live().map((s) => s.deserializeAttachment().pid)).size;
+  }
+
+  eject(pid) {
+    for (const s of this.live()) {
+      if (s.deserializeAttachment().pid !== pid) continue;
+      this.drop(s);
+      s.send('{"type":"banned"}');
+      s.close(4003, "banned");
+    }
+  }
+
+  async wipe() {
+    for (const s of this.live()) {
+      s.send('{"type":"deleted"}');
+      s.close(4004, "deleted");
+    }
+    await this.ctx.storage.deleteAll();
   }
 
   plusFor(pid) {
@@ -203,6 +256,7 @@ export class ChatRoom extends DurableObject {
     } else {
       if (!(await this.ctx.storage.get("owner"))) await this.ctx.storage.put("owner", pid);
       server.send(JSON.stringify({ type: "you", pid }));
+      await this.env.ROOMS.get(this.env.ROOMS.idFromName("@global")).register(url.searchParams.get("room").slice(0, 60), await this.ctx.storage.get("owner"));
       await this.hello(server, pid);
       for (const profile of (await this.ctx.storage.list({ prefix: "pr:" })).values()) server.send(JSON.stringify(profile));
       await this.history(server, channel);
