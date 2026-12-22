@@ -3,6 +3,58 @@
   const HTTP = SERVER.replace("wss:", "https:");
   if (window.__chatMenu) { window.__chatMenu(); return; }
 
+  const store = (k, v) => { try { if (v === undefined) return localStorage.getItem(k); localStorage.setItem(k, v); } catch {} return null; };
+  let current = store("chatMenuSession") || "";
+  const api = async (input) => {
+    try {
+      return await (await fetch(HTTP + "/account", { method: "POST", body: JSON.stringify(input) })).json();
+    } catch { return { ok: false, error: "Could not reach the server." }; }
+  };
+  const remember = (session) => { current = session; store("chatMenuSession", session); };
+  function restart(session) {
+    window.__chatMenu?.();
+    remember(session);
+    boot();
+  }
+
+  function signIn(message = "") {
+    const host = document.createElement("div");
+    const root = host.attachShadow({ mode: "open" });
+    root.innerHTML = `<style>* { box-sizing: border-box; font: 16px system-ui, sans-serif; color: #eef0f7; }
+      div { position: fixed; z-index: 2147483647; top: 40px; left: 50%; transform: translateX(-50%); width: min(340px, 94vw); padding: 18px; background: #20263a; border: 2px solid #5ad1c0; border-radius: 12px; }
+      input, button { width: 100%; margin-top: 10px; padding: 10px; border-radius: 8px; border: 1px solid #3c4666; background: #161b2b; }
+      button { background: #313a57; cursor: pointer; }</style>
+      <div><b>Your chat account</b><input id="user" maxlength="20" placeholder="Username" autocomplete="username"><input id="pw" type="password" maxlength="100" placeholder="Password (8+ characters)" autocomplete="current-password"><button id="login">Log in</button><button id="create">Create account</button><button id="shut">Close</button><p id="msg" aria-live="polite"></p></div>`;
+    document.body.appendChild(host);
+    const $ = (s) => root.querySelector(s);
+    $("#msg").textContent = message;
+    const close = () => { host.remove(); window.__chatMenu = null; };
+    window.__chatMenu = close;
+    $("#shut").onclick = close;
+    ["keydown", "keyup", "keypress"].forEach((t) => host.addEventListener(t, (e) => e.stopPropagation()));
+    const submit = async (action) => {
+      $("#msg").textContent = "One moment…";
+      const result = await api({ action, username: $("#user").value, password: $("#pw").value, oldToken: store("chatMenuToken") });
+      if (!result.ok) return ($("#msg").textContent = result.error);
+      close();
+      remember(result.session);
+      main(result);
+    };
+    $("#login").onclick = () => submit("login");
+    $("#create").onclick = () => submit("create");
+  }
+
+  async function boot() {
+    if (!current) return signIn();
+    const account = await api({ action: "get", session: current });
+    if (account.ok) return main(account);
+    if (account.expired) remember("");
+    signIn(account.error);
+  }
+  boot();
+
+  function main(account) {
+
   const host = document.createElement("div");
   const root = host.attachShadow({ mode: "open" });
   root.innerHTML = `<style>
@@ -65,7 +117,7 @@
   <p><b>Owner:</b> the first person in a room owns it and can mute or kick (10 minutes) from People.</p>
   <p><b>Safety:</b> only share your room code with people you know.</p>
   <button id="ok">Got it</button></div>
-  <div id="setup" hidden><h1>Your profile</h1><img id="preview" class="av big" alt=""> <button id="choose">Choose photo</button><p>Username</p><input type="text" id="uname" maxlength="20"><p>Bio</p><input type="text" id="bio" maxlength="150"><p><button id="done" class="on">Save</button></p><button id="plusbtn">★ Chat+ membership</button></div>
+  <div id="setup" hidden><h1>Your profile</h1><img id="preview" class="av big" alt=""> <button id="choose">Choose photo</button><p>Username</p><input type="text" id="uname" maxlength="20"><p>Bio</p><input type="text" id="bio" maxlength="150"><p><button id="done" class="on">Save</button></p><button id="plusbtn">★ Chat+ membership</button><p id="amsg" aria-live="polite"></p><p>Change password</p><input type="password" id="oldpw" placeholder="Current password"> <input type="password" id="newpw" placeholder="New password"> <button id="changepw">Change password</button><p><button id="logout" class="red">Log out</button></p></div>
   </div>
   <aside id="screens" hidden><button id="fold">Screens ▾</button><div id="feeds"></div></aside>
   <aside id="vc" hidden><div id="who"></div><button id="mute">Mute</button><button id="deaf">Deafen</button><button id="share">Share screen</button></aside>`;
@@ -76,12 +128,16 @@
     let code = "";
   let screen, micOff = false, deaf = false, inCall = [];
   let room, channelName, socket, mic, peers = {}, myId, people = [], avatars = {}, bios = {}, names = {};
-  const load = (k) => { try { return localStorage.getItem(k); } catch { return null; } };
-  const save = (k, v) => { try { localStorage.setItem(k, v); } catch {} };
-  const token = load("chatMenuToken") || crypto.randomUUID();
-  save("chatMenuToken", token);
+  const load = (k) => account.data[k] ?? null;
+  let saving;
+  const save = (k, v) => {
+    account.data[k] = v;
+    clearTimeout(saving);
+    saving = setTimeout(() => api({ action: "save", session: account.session, data: account.data }), 400);
+  };
+  const token = account.session;
   const query = () => `room=${encodeURIComponent(code)}&channel=${channelName}&token=${token}&user=${encodeURIComponent(me)}`;
-  let me = load("chatMenuName") || "Guest", bio = load("chatMenuBio") || "";
+  let me = account.name, bio = load("chatMenuBio") || "";
   let plus = false;
   const styles = {};
   const dress = (node, pid) => {
@@ -216,7 +272,7 @@
     else if (m.type === "friend") { friends[m.pid] = m.name; delete requests[m.pid]; save("chatMenuFriends", JSON.stringify(friends)); renderPeople(); }
     else if (m.type === "channels") { channels = m.list; renderNav(); renderSettings(); if (!channels.includes(channelName)) join("general", $("nav button")); }
     else if (m.type === "settings") { mod = m; renderSettings(); }
-    else if (m.type === "icon") { icons_[code] = m.icon; save("chatMenuIcons", JSON.stringify(icons_)); listServers(); }
+    else if (m.type === "icon") { icons_[code] = m.icon; try { localStorage.setItem("chatMenuIcons", JSON.stringify(icons_)); } catch {} listServers(); }
     else if (m.type === "blocked") note("Message blocked by chat moderation.");
     else if (m.type === "pong") waiting = false;
     else if (m.type === "people") { people = m.list; renderPeople(); renderSettings(); }
@@ -266,8 +322,8 @@
     if (socket) { socket.onclose = socket.onmessage = null; socket.close(); }
     socket = new WebSocket(SERVER + "?" + query());
     socket.onmessage = (e) => receive(JSON.parse(e.data));
-    const current = socket;
-    socket.onclose = () => { note("Disconnected. Reconnecting…"); setTimeout(() => socket === current && host.isConnected && reconnect(), 2000); };
+    const current_ = socket;
+    socket.onclose = () => { note("Disconnected. Reconnecting…"); setTimeout(async () => { const check = await api({ action: "get", session: token }); if (check.expired) return restart(""); if (socket === current_ && host.isConnected) reconnect(); }, 2000); };
   }
 
   let queue = Promise.resolve();
@@ -459,16 +515,30 @@
   };
   $("#ppl").onclick = () => ($("#list").hidden = !$("#list").hidden);
   $("#pfp").onclick = () => ($("#setup").hidden = !$("#setup").hidden);
-  $("#uname").value = load("chatMenuName") || "";
+  $("#uname").value = account.name;
   $("#bio").value = bio;
   $("#preview").src = load("chatMenuAvatar") || face().src;
-  $("#done").onclick = () => {
-    me = $("#uname").value.trim() || "Guest";
+  const amsg = (text) => ($("#amsg").textContent = text);
+  $("#done").onclick = async () => {
     bio = $("#bio").value.trim();
-    save("chatMenuName", me);
     save("chatMenuBio", bio);
-    sendProfile();
-    $("#setup").hidden = true;
+    const name = $("#uname").value.trim();
+    if (name === account.name) { sendProfile(); $("#setup").hidden = true; return; }
+    const result = await api({ action: "rename", session: account.session, username: name });
+    if (!result.ok) return amsg(result.error);
+    await api({ action: "save", session: account.session, data: account.data });
+    restart(account.session);
+  };
+  $("#changepw").onclick = async () => {
+    const result = await api({ action: "password", session: account.session, password: $("#oldpw").value, newPassword: $("#newpw").value });
+    if (!result.ok) return amsg(result.error);
+    restart(result.session);
+  };
+  $("#logout").onclick = async () => {
+    clearTimeout(saving);
+    await api({ action: "save", session: account.session, data: account.data });
+    await api({ action: "logout", session: account.session });
+    restart("");
   };
   $("#pic").onchange = async (e) => {
     const f = e.target.files[0];
@@ -511,7 +581,7 @@
   }
 
   let icons_ = {};
-  try { icons_ = JSON.parse(load("chatMenuIcons")) || {}; } catch {}
+  try { icons_ = JSON.parse(localStorage.getItem("chatMenuIcons")) || {}; } catch {}
   $("#iconpick").onclick = () => $("#iconfile").click();
   $("#iconclear").onclick = () => tell({ type: "icon", icon: "" });
   $("#iconfile").onchange = async (e) => {
@@ -640,4 +710,5 @@
   listServers();
   if (!last && !invited) showView("home");
   try { $("#help").hidden = localStorage.getItem("chatMenuTutorial") === "1"; } catch { $("#help").hidden = false; }
+  }
 })();

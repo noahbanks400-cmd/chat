@@ -50,10 +50,18 @@ export default {
       if (!env.ADMIN_KEY || request.headers.get("x-key") !== encodeURIComponent(env.ADMIN_KEY)) return new Response("No", { status: 403 });
       return Response.json(await global().admin(url.searchParams.get("action"), url.searchParams.get("pid")));
     }
+    if (url.pathname === "/account" && request.method === "POST") {
+      const body = await request.text();
+      if (body.length > 100000) return new Response("Too big", { status: 413, headers: CORS });
+      let input;
+      try { input = JSON.parse(body); } catch { return new Response("Bad", { status: 400, headers: CORS }); }
+      return Response.json(await global().account(input), { headers: CORS });
+    }
     if (url.pathname === "/plus" && request.method === "POST") {
       const q = url.searchParams;
-      if (!q.get("token")) return new Response("No", { status: 400 });
-      const result = await global().membership(q.get("action"), await hashPid(q.get("token")), (q.get("user") || "Guest").slice(0, 20), (q.get("code") || "").trim().toUpperCase());
+      const who = await global().who(q.get("token"));
+      if (!who) return new Response("Log in first", { status: 403, headers: CORS });
+      const result = await global().membership(q.get("action"), who.pid, who.name, (q.get("code") || "").trim().toUpperCase());
       return Response.json(result, { headers: CORS });
     }
     if (room?.startsWith("@")) return new Response("Not found", { status: 404 });
@@ -67,6 +75,84 @@ export default {
 
 export class ChatRoom extends DurableObject {
   // the next three run only on the "@global" object, which keeps memberships
+  async who(session) {
+    const s = await this.ctx.storage.get("sess:" + session);
+    const a = s && (await this.ctx.storage.get("acct:" + s.pid));
+    return a && a.ver === s.ver ? { pid: a.pid, name: a.name } : null;
+  }
+
+  async account({ action, session, username, password, newPassword, data, oldToken }) {
+    const store = this.ctx.storage;
+    const hex = (bytes) => [...new Uint8Array(bytes)].map((b) => b.toString(16).padStart(2, "0")).join("");
+    const hash = async (text, salt) => {
+      const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(text), "PBKDF2", false, ["deriveBits"]);
+      return hex(await crypto.subtle.deriveBits({ name: "PBKDF2", hash: "SHA-256", salt: new TextEncoder().encode(salt), iterations: 100000 }, key, 256));
+    };
+    const fail = (error) => ({ ok: false, error });
+    const name = String(username || "").trim();
+    const goodName = /^[A-Za-z0-9_.\- ]{3,20}$/.test(name);
+    const badPassword = (p) => typeof p !== "string" || p.length < 8 || p.length > 100;
+    const open = async (a) => {
+      const token = hex(crypto.getRandomValues(new Uint8Array(24)));
+      await store.put("sess:" + token, { pid: a.pid, ver: a.ver });
+      return { ok: true, session: token, pid: a.pid, name: a.name, data: a.data };
+    };
+    if (action === "create") {
+      if (!goodName) return fail("Usernames are 3 to 20 letters, numbers or spaces.");
+      if (badPassword(password)) return fail("Passwords need at least 8 characters.");
+      const salt = crypto.randomUUID();
+      const passwordHash = await hash(password, salt);
+      if (await store.get("user:" + name.toLowerCase())) return fail("That username is taken.");
+      // the first account on a device keeps the servers it already owned
+      let pid = await hashPid(oldToken);
+      if (await store.get("acct:" + pid)) pid = await hashPid();
+      const a = { pid, name, salt, hash: passwordHash, ver: 1, fails: 0, until: 0, data: {} };
+      await store.put({ ["acct:" + pid]: a, ["user:" + name.toLowerCase()]: pid });
+      return open(a);
+    }
+    if (action === "login") {
+      const a = await store.get("acct:" + (await store.get("user:" + name.toLowerCase())));
+      if (!a) return fail("Wrong username or password.");
+      if (a.until > Date.now()) return fail("Too many tries. Wait 5 minutes.");
+      if ((await hash(String(password), a.salt)) !== a.hash) {
+        a.fails++;
+        if (a.fails >= 5) { a.fails = 0; a.until = Date.now() + 5 * 60000; }
+        await store.put("acct:" + a.pid, a);
+        return fail("Wrong username or password.");
+      }
+      a.fails = 0;
+      await store.put("acct:" + a.pid, a);
+      return open(a);
+    }
+    const me = await this.who(session);
+    if (!me) return { ok: false, expired: true, error: "Please log in again." };
+    const a = await store.get("acct:" + me.pid);
+    if (action === "logout") {
+      await store.delete("sess:" + session);
+      return { ok: true };
+    }
+    if (action === "save" && data && typeof data === "object") a.data = data;
+    if (action === "rename") {
+      if (!goodName) return fail("Usernames are 3 to 20 letters, numbers or spaces.");
+      const owner = await store.get("user:" + name.toLowerCase());
+      if (owner && owner !== a.pid) return fail("That username is taken.");
+      await store.delete("user:" + a.name.toLowerCase());
+      await store.put("user:" + name.toLowerCase(), a.pid);
+      a.name = name;
+    }
+    if (action === "password") {
+      if (badPassword(newPassword)) return fail("Passwords need at least 8 characters.");
+      if ((await hash(String(password), a.salt)) !== a.hash) return fail("Current password is wrong.");
+      a.salt = crypto.randomUUID();
+      a.hash = await hash(newPassword, a.salt);
+      a.ver++;
+      await store.put("acct:" + a.pid, a);
+      return open(a);
+    }
+    await store.put("acct:" + a.pid, a);
+    return { ok: true, session, pid: a.pid, name: a.name, data: a.data };
+  }
+
   async isPlus(pid) {
     return !!(await this.ctx.storage.get("plus:" + pid));
   }
@@ -103,9 +189,11 @@ export class ChatRoom extends DurableObject {
     if (url.pathname === "/file") return this.download(url.searchParams.get("id"));
     if (request.headers.get("Upgrade") !== "websocket") return new Response("Not found", { status: 404 });
     const [client, server] = Object.values(new WebSocketPair());
-    const pid = await this.pid(url.searchParams.get("token"));
+    const account = await this.whoIs(url.searchParams.get("token"));
+    if (!account) return new Response("Log in first", { status: 403 });
+    const { pid } = account;
     const channel = (url.searchParams.get("channel") || "general").slice(0, 20);
-    const name = (url.searchParams.get("user") || "Guest").slice(0, 20);
+    const name = account.name;
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ id: crypto.randomUUID(), pid, channel, name, last: 0, call: false });
     if (((await this.ctx.storage.get("ban:" + pid)) || 0) > Date.now()) {
@@ -154,8 +242,8 @@ export class ChatRoom extends DurableObject {
     }
   }
 
-  pid(token) {
-    return hashPid(token);
+  whoIs(session) {
+    return this.env.ROOMS.get(this.env.ROOMS.idFromName("@global")).who(session);
   }
 
   live() {
@@ -175,7 +263,7 @@ export class ChatRoom extends DurableObject {
 
   async upload(request, url) {
     const fail = (text, status) => new Response(text, { status, headers: CORS });
-    const pid = await this.pid(url.searchParams.get("token"));
+    const pid = (await this.whoIs(url.searchParams.get("token")))?.pid;
     const max = (await this.plusFor(pid)) ? 5 * MAX : MAX;
     if (Number(request.headers.get("Content-Length")) > max) return fail("File too big", 413);
     const bytes = new Uint8Array(await request.arrayBuffer());
@@ -321,7 +409,7 @@ export class ChatRoom extends DurableObject {
     }
     if (data?.type === "profile") {
       const avatar = String(data.avatar || "");
-      let name = String(data.name || "Guest").slice(0, 20);
+      let name = me.name;
       if (await this.bad(name)) name = "Guest";
       const plus = await this.plusFor(me.pid);
       const pick = (value, list) => (plus && list.includes(value) ? value : "");
@@ -329,7 +417,6 @@ export class ChatRoom extends DurableObject {
         avatar: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(avatar) && avatar.length < 20000 ? avatar : "" };
       for (const s of this.live()) {
         const a = s.deserializeAttachment();
-        if (a.pid === me.pid) s.serializeAttachment({ ...a, name });
       }
       await this.ctx.storage.put("pr:" + me.pid, profile);
       this.send(profile);
