@@ -36,6 +36,8 @@ export class ChatRoom extends DurableObject {
     this.lastUpload = Date.now();
     const bytes = new Uint8Array(await request.arrayBuffer());
     if (!bytes.length || bytes.length > MAX) return fail("Empty or too big", 413);
+    const type = (request.headers.get("Content-Type") || "").toLowerCase();
+    if (type.startsWith("image/") || /\.(png|jpe?g|gif|webp|svg|bmp|heic|heif|avif|tiff?|ico)$/i.test(url.searchParams.get("name") || "")) return fail("Images can't be shared", 415);
     const id = crypto.randomUUID();
     const file = {
       id,
@@ -54,7 +56,7 @@ export class ChatRoom extends DurableObject {
     if (!file) return new Response("Gone", { status: 404, headers: CORS });
     const chunks = [];
     for (let i = 0; i < file.parts; i++) chunks.push(await this.ctx.storage.get(`f:${id}:${i}`));
-    const media = /^(image\/(png|jpe?g|gif|webp)|video\/|audio\/)/.test(file.type);
+    const media = /^(video\/|audio\/)/.test(file.type);
     return new Response(new Blob(chunks), { headers: {
       ...CORS,
       "Content-Type": media ? file.type : "application/octet-stream",
