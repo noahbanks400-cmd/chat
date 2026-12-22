@@ -7,7 +7,7 @@
   const root = host.attachShadow({ mode: "open" });
   root.innerHTML = `<style>
   * { box-sizing: border-box; margin: 0; font: 14px/1.4 system-ui, sans-serif; color: #eef0f7; }
-  #win { position: fixed; z-index: 2147483647; top: 40px; right: 8px; width: min(520px, calc(100vw - 16px)); height: min(420px, 80vh); display: grid; grid-template: auto minmax(0, 1fr) auto / 110px minmax(0, 1fr); background: #20263a; border: 2px solid #5ad1c0; border-radius: 10px; overflow: hidden; }
+  #win { position: fixed; z-index: 2147483647; top: 40px; right: 8px; width: min(520px, calc(100vw - 16px)); height: min(420px, 80vh); display: grid; grid-template: auto minmax(0, 1fr) auto / 56px 88px minmax(0, 1fr); background: #20263a; border: 2px solid #5ad1c0; border-radius: 10px; overflow: hidden; }
   #win.min { height: auto; } .min > nav, .min > #log, .min > footer, .min > #help { display: none !important; }
   header { grid-column: 1 / -1; display: flex; align-items: center; gap: 4px; padding: 8px 10px; background: #161b2b; cursor: move; touch-action: none; }
   h1 { flex: 1; min-width: 0; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
@@ -25,8 +25,11 @@
   .av { display: inline-block; width: 24px; height: 24px; border-radius: 50%; margin-right: 6px; vertical-align: middle; }
   .min > #list { display: none !important; }
   #setup { position: absolute; inset: 92px 8px 8px; overflow: auto; padding: 14px; border-radius: 8px; background: #161b2b; } #setup p { margin: 8px 0; } .min > #setup { display: none !important; }
-  #servers { position: absolute; inset: 92px 8px 8px; overflow: auto; padding: 14px; border-radius: 8px; background: #161b2b; } #servers p { margin: 10px 0 6px; } .min > #servers { display: none !important; }
+  #servers { position: absolute; inset: 92px 8px 8px 64px; overflow: auto; padding: 14px; border-radius: 8px; background: #161b2b; } #servers p { margin: 10px 0 6px; } .min > #servers { display: none !important; }
   header { flex-wrap: wrap; } h1 { flex-basis: 100%; }
+  #rail { grid-column: 1; grid-row: 2 / 4; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0; overflow: auto; background: #10131f; }
+  #rail button { flex: none; width: 42px; height: 42px; padding: 0; border-radius: 50%; background: #313a57; font-weight: 700; }
+  #rail button.on { border-radius: 14px; background: #5865f2; }
   #help p { margin: 8px 0; }
   .big { width: 96px; height: 96px; }
   #card { position: absolute; inset: 92px 8px 8px; overflow: auto; padding: 14px; border-radius: 8px; background: #161b2b; text-align: center; overflow-wrap: anywhere; } .min > #card { display: none !important; }
@@ -37,16 +40,21 @@
   [hidden] { display: none !important; }
   </style>
   <div id="win">
-  <header><h1></h1><button id="srv">Servers</button><button id="ppl">People</button><button id="pfp">Profile</button><input type="file" id="pic" accept="image/*" hidden><button id="call">Call</button><button id="q" aria-label="Tutorial">?</button><button id="min" aria-label="Minimize">_</button><button id="x" aria-label="Close">✕</button></header>
-  <nav></nav><div id="log" aria-live="polite"></div>
+  <header><h1></h1><button id="ppl">People</button><button id="pfp">Profile</button><input type="file" id="pic" accept="image/*" hidden><button id="call">Call</button><button id="q" aria-label="Tutorial">?</button><button id="min" aria-label="Minimize">_</button><button id="x" aria-label="Close">✕</button></header>
+  <div id="rail"></div><nav></nav><div id="log" aria-live="polite"></div>
   <footer><button id="attach" aria-label="Send a file">＋</button><input type="text" id="msg" maxlength="500" placeholder="Message"><button id="send" class="on">Send</button><input type="file" id="file" hidden></footer>
   <div id="list" hidden></div><div id="card" hidden></div>
-  <div id="servers" hidden><h1>Your servers</h1><div id="mylist"></div><p>Create a server</p><input type="text" id="sname" maxlength="30" placeholder="Server name"> <button id="create" class="on">Create server</button><p>Join a server</p><input type="text" id="slink" placeholder="Paste a join link"> <button id="joinsrv" class="on">Join</button><p id="smsg" aria-live="polite"></p></div>
+  <div id="servers" hidden><button id="shut">✕ Close</button>
+  <div id="home"><h1>Add a server</h1><p><button id="gocreate" class="on">Create My Own</button></p><p><button id="gojoin">Join a Server</button></p></div>
+  <div id="cform"><h1>Create your server</h1><p>Server name</p><input type="text" id="sname" maxlength="30"> <button id="create" class="on">Create</button></div>
+  <div id="jform"><h1>Join a server</h1><p>Invite code</p><input type="text" id="slink" placeholder="chatroom/server-name"> <button id="joinsrv" class="on">Join Server</button></div>
+  <div id="manage"><h1 id="mname"></h1><p><button id="invite" class="on">Copy invite</button> <button id="leave" class="red">Leave server</button></p><div id="settings" hidden><h1>Server settings</h1><p>Channels</p><div id="chlist"></div><input type="text" id="cname" maxlength="20" placeholder="New channel"> <button id="addch" class="on">Add channel</button><p>Chat moderation</p><button id="modbtn"></button><p>Extra blocked words (commas between)</p><input type="text" id="words"> <button id="savewords" class="on">Save words</button></div></div>
+  <p id="smsg" aria-live="polite"></p></div>
   <div id="help" hidden><h1>How to use the chat</h1>
   <p><b>Chat:</b> pick a channel at the top, type and tap Send.</p>
   <p><b>Photos, videos and files:</b> tap ＋ and choose one (10 MB max).</p>
   <p><b>Calls:</b> tap Call. Friends in the same channel tap Call to join (6 people max). Tap Hang up to leave. You stay in the call when you change channel. Sharing your screen needs an iPhone on iOS 27 or later, or a computer.</p>
-  <p><b>Profile picture:</b> tap Profile to set your name, bio and photo.</p><p><b>Servers:</b> tap Servers to create one, join with a link or copy your link.</p>
+  <p><b>Profile picture:</b> tap Profile to set your name, bio and photo.</p><p><b>Servers:</b> tap a round icon to switch, + to create or join, and ⚙ for invites and settings.</p>
   <p><b>Owner:</b> the first person in a room owns it and can mute or kick (10 minutes) from People.</p>
   <p><b>Safety:</b> only share your room code with people you know.</p>
   <button id="ok">Got it</button></div>
@@ -71,9 +79,31 @@
 
   const face = (pid) => el("img", { className: "av", alt: "", src: avatars[pid] || "data:image/gif;base64,R0lGODlhAQABAIAAAFrRwAAAACwAAAAAAQABAAACAkQBADs=" });
 
+  let friends = {}, requests = {}, mod = { on: false, words: [] }, channels = ["general", "games", "memes", "help"];
+  try { friends = JSON.parse(load("chatMenuFriends")) || {}; } catch {}
+  const button = (textContent, onclick, className = "") => el("button", { textContent, onclick, className });
+
+  function friendRows() {
+    const rows = [el("h1", { textContent: "Friends" })];
+    for (const [pid, name] of Object.entries(requests)) {
+      const row = el("div", { textContent: name + " wants to be friends " });
+      const answer = (type) => () => { tell({ type, to: pid }); delete requests[pid]; renderPeople(); };
+      row.append(button("Accept", answer("accept"), "on"), button("Decline", answer("decline")));
+      rows.push(row);
+    }
+    for (const [pid, name] of Object.entries(friends)) {
+      const row = el("div", {});
+      row.append(button((names[pid] || name) + (people.some((p) => p.pid === pid) ? " (here now)" : ""), () => openProfile(pid)),
+        button("Remove", () => { delete friends[pid]; save("chatMenuFriends", JSON.stringify(friends)); renderPeople(); }));
+      rows.push(row);
+    }
+    if (rows.length === 1) rows.push(el("p", { textContent: "Tap someone’s name to add them." }));
+    return [...rows, el("h1", { textContent: "In this server" })];
+  }
+
   function renderPeople() {
     const owner = people.some((p) => p.pid === myId && p.owner);
-    $("#list").replaceChildren(...people.map((p) => {
+    $("#list").replaceChildren(...friendRows(), ...people.map((p) => {
       const row = el("div", {});
       const av = face(p.pid);
       av.dataset.pid = p.pid;
@@ -164,8 +194,13 @@
         Object.keys(peers).forEach(closePeer);
         tell({ type: "join", micOff: micOff || deaf, deaf, screen: !!screen });
       }
-    } else if (m.type === "pong") waiting = false;
-    else if (m.type === "people") { people = m.list; renderPeople(); }
+    } else if (m.type === "friendreq") { requests[m.pid] = m.name; renderPeople(); note(m.name + " sent you a friend request. Open People."); }
+    else if (m.type === "friend") { friends[m.pid] = m.name; delete requests[m.pid]; save("chatMenuFriends", JSON.stringify(friends)); renderPeople(); }
+    else if (m.type === "channels") { channels = m.list; renderNav(); renderSettings(); if (!channels.includes(channelName)) join("general", $("nav button")); }
+    else if (m.type === "settings") { mod = m; renderSettings(); }
+    else if (m.type === "blocked") note("Message blocked by chat moderation.");
+    else if (m.type === "pong") waiting = false;
+    else if (m.type === "people") { people = m.list; renderPeople(); renderSettings(); }
     else if (m.type === "profile") {
       avatars[m.pid] = m.avatar;
       bios[m.pid] = m.bio;
@@ -300,7 +335,8 @@
     const pic = face(pid);
     pic.className = "av big";
     $("#card").replaceChildren(pic, el("h1", { textContent: names[pid] || person?.name || "Guest" }), el("p", { textContent: bios[pid] || "No bio yet." }),
-      el("button", { textContent: "Close", onclick: () => ($("#card").hidden = true) }));
+      button("Close", () => ($("#card").hidden = true)));
+    if (pid !== myId && !friends[pid]) $("#card").append(button("Add friend", (e) => { if (tell({ type: "befriend", to: pid })) e.target.textContent = "Request sent"; }, "on"));
     $("#card").hidden = false;
   }
   root.addEventListener("click", (e) => { const t = e.target.closest("[data-pid]"); if (t) openProfile(t.dataset.pid); });
@@ -440,20 +476,35 @@
   let mine_ = [];
   try { mine_ = JSON.parse(load("chatMenuServers")) || []; } catch {}
 
+  let view = "home";
+  function showView(next) {
+    view = next;
+    ["home", "cform", "jform", "manage"].forEach((id) => ($("#" + id).hidden = id !== next));
+    $("#mname").textContent = code;
+    $("#smsg").textContent = "";
+    $("#servers").hidden = false;
+  }
+
   function listServers() {
-    $("#mylist").replaceChildren(...mine_.map((name) => {
-      const row = el("div", {});
-      row.append(el("button", { textContent: name, className: name === code ? "on" : "", onclick: () => openServer(name) }),
-        el("button", { textContent: "Copy link", onclick: () => navigator.clipboard.writeText(linkFor(name)).then(() => ($("#smsg").textContent = "Copied " + linkFor(name)), () => ($("#smsg").textContent = linkFor(name))) }));
-      return row;
-    }));
+    const icons = mine_.map((name) => {
+      const icon = button(name.split("-").map((w) => w[0]).join("").slice(0, 2).toUpperCase(), () => openServer(name), name === code ? "on" : "");
+      icon.title = name;
+      icon.setAttribute("aria-label", name);
+      return icon;
+    });
+    const add = button("+", () => showView("home"));
+    add.id = "add";
+    const gear = button("⚙", () => showView("manage"));
+    gear.id = "gear";
+    gear.hidden = !code;
+    $("#rail").replaceChildren(...icons, add, gear);
   }
 
   function openServer(name) {
     if (name !== code) {
       hangUp();
       if (socket) { socket.onclose = socket.onmessage = null; socket.close(); socket = null; }
-      code = name; people = []; inCall = []; renderPeople(); renderCall();
+      code = name; people = []; inCall = []; requests = {}; channels = ["general"]; mod = { on: false, words: [] }; renderNav(); renderSettings(); renderPeople(); renderCall();
       join("general", $("nav button"));
     }
     if (!mine_.includes(name)) mine_.push(name);
@@ -473,21 +524,56 @@
       if (!creating && !taken) return say("No server with that name.");
     } catch { return say("Could not reach the server."); }
     openServer(name);
-    if (creating) { $("#servers").hidden = false; say("Created! Share this link: " + linkFor(name)); }
+    if (creating) { showView("manage"); say("Created! Invite code: chatroom/" + name + " · Link: " + linkFor(name)); }
   }
-  $("#srv").onclick = () => { listServers(); $("#servers").hidden = !$("#servers").hidden; };
+  $("#gocreate").onclick = () => showView("cform");
+  $("#gojoin").onclick = () => showView("jform");
+  $("#shut").onclick = () => ($("#servers").hidden = true);
+  $("#invite").onclick = () => navigator.clipboard.writeText("chatroom/" + code).then(() => ($("#smsg").textContent = "Copied chatroom/" + code), () => ($("#smsg").textContent = "chatroom/" + code));
+  $("#leave").onclick = () => {
+    mine_ = mine_.filter((n) => n !== code);
+    save("chatMenuServers", JSON.stringify(mine_));
+    hangUp();
+    if (socket) { socket.onclose = socket.onmessage = null; socket.close(); socket = null; }
+    code = ""; people = []; channels = []; renderPeople(); renderNav(); renderSettings();
+    $("#log").textContent = "";
+    $("header h1").textContent = "No server";
+    save("chatMenuLast", "");
+    if (mine_.length) openServer(mine_[0]);
+    else { listServers(); showView("home"); }
+  };
   $("#create").onclick = () => addServer(slug($("#sname").value), true);
   $("#joinsrv").onclick = () => addServer(slug($("#slink").value), false);
 
-  ["general", "games", "memes", "help"].forEach((c) => {
+  function renderSettings() {
+    $("#settings").hidden = !people.some((p) => p.pid === myId && p.owner);
+    $("#modbtn").textContent = mod.on ? "Moderation: ON" : "Moderation: OFF";
+    $("#modbtn").className = mod.on ? "on" : "";
+    if (root.activeElement !== $("#words")) $("#words").value = mod.words.join(", ");
+    $("#chlist").replaceChildren(...channels.filter((c) => c !== "general").map((c) => button("Delete # " + c, (e) => {
+      if (e.target.dataset.sure) tell({ type: "delchannel", name: c });
+      else { e.target.dataset.sure = 1; e.target.textContent = "Tap again to delete # " + c; }
+    })));
+  }
+  const setMod = (on) => tell({ type: "mod", on, words: $("#words").value.split(",") });
+  $("#modbtn").onclick = () => setMod(!mod.on);
+  $("#savewords").onclick = () => setMod(mod.on);
+  $("#addch").onclick = () => { if (tell({ type: "addchannel", name: $("#cname").value })) $("#cname").value = ""; };
+
+  function renderNav() {
+    $("nav").replaceChildren(...channels.map((c) => {
     const b = el("button", { textContent: "# " + c });
     b.onclick = () => join(c, b);
-    $("nav").append(b);
-  });
+    if (c === channelName) b.className = "on";
+    return b;
+    }));
+  }
+  renderNav();
   const invited = location.origin === HTTP ? slug(location.pathname) : "";
   const last = load("chatMenuLast");
   if (invited) addServer(invited, false);
   else if (last) openServer(last);
-  if (!last || invited) { listServers(); $("#servers").hidden = false; }
+  listServers();
+  if (!last && !invited) showView("home");
   try { $("#help").hidden = localStorage.getItem("chatMenuTutorial") === "1"; } catch { $("#help").hidden = false; }
 })();

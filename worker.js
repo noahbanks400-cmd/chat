@@ -1,6 +1,14 @@
 import { DurableObject } from "cloudflare:workers";
 
 import MENU from "./menu.txt";
+import { RegExpMatcher, englishDataset, englishRecommendedTransformers } from "obscenity";
+
+const data = englishDataset.build();
+// everyday words the filter would otherwise block by mistake
+const SAFE = ["assess", "asset", "assign", "assist", "associat", "assum", "assembl", "assert", "assort", "assur"];
+const matcher = new RegExpMatcher({ ...data, whitelistedTerms: [...(data.whitelistedTerms || []), ...SAFE], ...englishRecommendedTransformers });
+const HURTFUL = /\b(kys|kill (yo)?urself|go die|nobody (likes|loves) (you|u)|i hate (you|u)|(you|u|ur|you're|youre)( are| r)?( so)? (ugly|stupid|dumb|worthless|useless|trash|a loser|an idiot))\b/i;
+const CHANNELS = ["general", "games", "memes", "help"];
 
 const MAX = 10 * 1024 * 1024, PART = 1024 * 1024;
 const CORS = { "Access-Control-Allow-Origin": "*" };
@@ -38,12 +46,43 @@ export class ChatRoom extends DurableObject {
     } else {
       if (!(await this.ctx.storage.get("owner"))) await this.ctx.storage.put("owner", pid);
       server.send(JSON.stringify({ type: "you", pid }));
+      await this.hello(server, pid);
       for (const profile of (await this.ctx.storage.list({ prefix: "pr:" })).values()) server.send(JSON.stringify(profile));
       await this.history(server, channel);
       await this.people();
       this.calls();
     }
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async channels() {
+    return (await this.ctx.storage.get("channels")) || CHANNELS;
+  }
+
+  async bad(text) {
+    const mod = await this.ctx.storage.get("mod");
+    if (!mod?.on) return false;
+    const low = text.toLowerCase();
+    return matcher.hasMatch(text) || HURTFUL.test(text) || mod.words.some((w) => low.includes(w));
+  }
+
+  async hello(ws, pid) {
+    const say = (data) => ws.send(JSON.stringify(data));
+    say({ type: "channels", list: await this.channels() });
+    say({ type: "settings", ...((await this.ctx.storage.get("mod")) || { on: false, words: [] }) });
+    for (const [key, name] of await this.ctx.storage.list({ prefix: `fr:${pid}:` })) say({ type: "friendreq", pid: key.split(":")[2], name });
+    for (const [key, name] of await this.ctx.storage.list({ prefix: `ok:${pid}:` })) {
+      say({ type: "friend", pid: key.split(":")[2], name });
+      await this.ctx.storage.delete(key);
+    }
+  }
+
+  async removeFiles(list) {
+    for (const { file } of list) {
+      if (!file) continue;
+      await this.ctx.storage.delete("m:" + file.id);
+      for (let i = 0; i < file.parts; i++) await this.ctx.storage.delete(`f:${file.id}:${i}`);
+    }
   }
 
   async pid(token) {
@@ -79,6 +118,7 @@ export class ChatRoom extends DurableObject {
     const recent = (this.uploads.get(pid) || []).filter((t) => Date.now() - t < 60000);
     if (recent.length >= 40) return fail("Too many files, wait a minute", 429);
     this.uploads.set(pid, [...recent, Date.now()]);
+    if (await this.bad(url.searchParams.get("name") || "")) return fail("Blocked by moderation", 400);
     const id = crypto.randomUUID();
     const file = {
       id,
@@ -158,6 +198,47 @@ export class ChatRoom extends DurableObject {
       }
       return this.people();
     }
+    const store = this.ctx.storage;
+    const to = String(data?.to || "");
+    const tell = (pid, msg) => this.send(msg, (a) => a.pid === pid);
+    if (data?.type === "befriend" && /^[0-9a-f]{16}$/.test(to) && to !== me.pid) {
+      if (await store.get(`fr:${me.pid}:${to}`)) data.type = "accept";
+      else {
+        await store.put(`fr:${to}:${me.pid}`, me.name);
+        return tell(to, { type: "friendreq", pid: me.pid, name: me.name });
+      }
+    }
+    if (data?.type === "accept" || data?.type === "decline") {
+      const name = await store.get(`fr:${me.pid}:${to}`);
+      if (!name) return;
+      await store.delete(`fr:${me.pid}:${to}`);
+      if (data.type === "decline") return;
+      tell(me.pid, { type: "friend", pid: to, name });
+      if (this.live().some((s) => s.deserializeAttachment().pid === to)) return tell(to, { type: "friend", pid: me.pid, name: me.name });
+      return store.put(`ok:${to}:${me.pid}`, me.name);
+    }
+    if (["addchannel", "delchannel", "mod"].includes(data?.type)) {
+      if (me.pid !== (await store.get("owner"))) return;
+      if (data.type === "mod") {
+        const mod = { on: !!data.on, words: (Array.isArray(data.words) ? data.words : []).map((w) => String(w).trim().toLowerCase().slice(0, 30)).filter(Boolean).slice(0, 100) };
+        await store.put("mod", mod);
+        return this.send({ type: "settings", ...mod });
+      }
+      let list = await this.channels();
+      const channel = String(data.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 20);
+      if (!channel) return;
+      if (data.type === "addchannel") {
+        if (list.includes(channel) || list.length >= 20 || (await this.bad(channel))) return;
+        list = [...list, channel];
+      } else {
+        if (channel === "general" || !list.includes(channel)) return;
+        list = list.filter((c) => c !== channel);
+        await this.removeFiles((await store.get("history:" + channel)) || []);
+        await store.delete("history:" + channel);
+      }
+      await store.put("channels", list);
+      return this.send({ type: "channels", list });
+    }
     if (data?.type === "channel") {
       const channel = String(data.channel).slice(0, 20);
       ws.serializeAttachment({ ...me, channel });
@@ -165,8 +246,9 @@ export class ChatRoom extends DurableObject {
     }
     if (data?.type === "profile") {
       const avatar = String(data.avatar || "");
-      const name = String(data.name || "Guest").slice(0, 20);
-      const profile = { type: "profile", pid: me.pid, name, bio: String(data.bio || "").slice(0, 150),
+      let name = String(data.name || "Guest").slice(0, 20);
+      if (await this.bad(name)) name = "Guest";
+      const profile = { type: "profile", pid: me.pid, name, bio: (await this.bad(String(data.bio || ""))) ? "" : String(data.bio || "").slice(0, 150),
         avatar: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(avatar) && avatar.length < 20000 ? avatar : "" };
       for (const s of this.live()) {
         const a = s.deserializeAttachment();
@@ -194,6 +276,8 @@ export class ChatRoom extends DurableObject {
     const text = String(data?.text || "").slice(0, 500);
     if (!text || Date.now() - me.last < 700) return;
     ws.serializeAttachment({ ...me, last: Date.now() });
+    if (await this.bad(text)) return ws.send('{"type":"blocked"}');
+    if (!(await this.channels()).includes(me.channel)) return;
     await this.post(me.channel, { pid: me.pid, user: me.name, text, time: Date.now() });
   }
 
