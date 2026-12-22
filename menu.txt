@@ -29,7 +29,13 @@
   header { flex-wrap: wrap; } h1 { flex-basis: 100%; }
   #rail { grid-column: 1; grid-row: 2 / 4; display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 8px 0; overflow: auto; background: #10131f; }
   #rail button { flex: none; width: 42px; height: 42px; padding: 0; border-radius: 50%; background: #313a57; font-weight: 700; }
+  #rail img { display: block; width: 100%; height: 100%; object-fit: cover; border-radius: inherit; } #rail button.on:has(img) { outline: 3px solid #5865f2; }
   #rail button.on { border-radius: 14px; background: #5865f2; }
+  #plus { z-index: 3; position: absolute; inset: 92px 8px 8px; overflow: auto; padding: 14px; border-radius: 8px; background: #161b2b; } #plus p { margin: 8px 0; } .min > #plus { display: none !important; }
+  select { background: #20263a; padding: 8px; border-radius: 6px; }
+  .fx-gold { color: #ffd166; font-weight: 700; } .fx-neon { color: #39ff14; text-shadow: 0 0 6px #39ff14; font-weight: 700; }
+  .fx-rainbow { background: linear-gradient(90deg, #ff5c7a, #ffd166, #5ad1c0, #8b8bff); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 700; }
+  .deco-gold { box-shadow: 0 0 0 2px #ffd166, 0 0 8px #ffd166; } .deco-fire { box-shadow: 0 0 0 2px #ff5722, 0 0 10px #ff9800; } .deco-ice { box-shadow: 0 0 0 2px #9be8ff, 0 0 10px #4fc3f7; }
   #help p { margin: 8px 0; }
   .big { width: 96px; height: 96px; }
   #card { position: absolute; inset: 92px 8px 8px; overflow: auto; padding: 14px; border-radius: 8px; background: #161b2b; text-align: center; overflow-wrap: anywhere; } .min > #card { display: none !important; }
@@ -48,8 +54,9 @@
   <div id="home"><h1>Add a server</h1><p><button id="gocreate" class="on">Create My Own</button></p><p><button id="gojoin">Join a Server</button></p></div>
   <div id="cform"><h1>Create your server</h1><p>Server name</p><input type="text" id="sname" maxlength="30"> <button id="create" class="on">Create</button></div>
   <div id="jform"><h1>Join a server</h1><p>Invite code</p><input type="text" id="slink" placeholder="chatroom/server-name"> <button id="joinsrv" class="on">Join Server</button></div>
-  <div id="manage"><h1 id="mname"></h1><p><button id="invite" class="on">Copy invite</button> <button id="leave" class="red">Leave server</button></p><div id="settings" hidden><h1>Server settings</h1><p>Channels</p><div id="chlist"></div><input type="text" id="cname" maxlength="20" placeholder="New channel"> <button id="addch" class="on">Add channel</button><p>Chat moderation</p><button id="modbtn"></button><p>Extra blocked words (commas between)</p><input type="text" id="words"> <button id="savewords" class="on">Save words</button></div></div>
+  <div id="manage"><h1 id="mname"></h1><p><button id="invite" class="on">Copy invite</button> <button id="leave" class="red">Leave server</button></p><div id="settings" hidden><h1>Server settings</h1><p>Server picture</p><button id="iconpick" class="on">Choose picture</button> <button id="iconclear">Remove</button><input type="file" id="iconfile" accept="image/*" hidden><p>Channels</p><div id="chlist"></div><input type="text" id="cname" maxlength="20" placeholder="New channel"> <button id="addch" class="on">Add channel</button><p>Chat moderation</p><button id="modbtn"></button><p>Extra blocked words (commas between)</p><input type="text" id="words"> <button id="savewords" class="on">Save words</button></div></div>
   <p id="smsg" aria-live="polite"></p></div>
+  <div id="plus" hidden><h1>★ Chat+</h1><p>100 servers, name effects, profile decorations and 50 MB files.</p><div id="buy"><p>Pay the seller, then tap Request. They will give you a code.</p><button id="preq" class="on">Request membership</button><p><input type="text" id="pcode" maxlength="8" placeholder="Your code"> <button id="pclaim">Claim</button></p></div><div id="perks" hidden><p>Name effect</p><select id="effect"><option value="">None</option><option value="gold">Gold</option><option value="rainbow">Rainbow</option><option value="neon">Neon</option></select><p>Decoration</p><select id="deco"><option value="">None</option><option value="gold">Gold ring</option><option value="fire">Fire ring</option><option value="ice">Ice ring</option></select></div><p id="pmsg" aria-live="polite"></p><button id="pclose">Close</button></div>
   <div id="help" hidden><h1>How to use the chat</h1>
   <p><b>Chat:</b> pick a channel at the top, type and tap Send.</p>
   <p><b>Photos, videos and files:</b> tap ＋ and choose one (10 MB max).</p>
@@ -58,7 +65,7 @@
   <p><b>Owner:</b> the first person in a room owns it and can mute or kick (10 minutes) from People.</p>
   <p><b>Safety:</b> only share your room code with people you know.</p>
   <button id="ok">Got it</button></div>
-  <div id="setup" hidden><h1>Your profile</h1><img id="preview" class="av big" alt=""> <button id="choose">Choose photo</button><p>Username</p><input type="text" id="uname" maxlength="20"><p>Bio</p><input type="text" id="bio" maxlength="150"><p><button id="done" class="on">Save</button></p></div>
+  <div id="setup" hidden><h1>Your profile</h1><img id="preview" class="av big" alt=""> <button id="choose">Choose photo</button><p>Username</p><input type="text" id="uname" maxlength="20"><p>Bio</p><input type="text" id="bio" maxlength="150"><p><button id="done" class="on">Save</button></p><button id="plusbtn">★ Chat+ membership</button></div>
   </div>
   <aside id="screens" hidden><button id="fold">Screens ▾</button><div id="feeds"></div></aside>
   <aside id="vc" hidden><div id="who"></div><button id="mute">Mute</button><button id="deaf">Deafen</button><button id="share">Share screen</button></aside>`;
@@ -75,9 +82,19 @@
   save("chatMenuToken", token);
   const query = () => `room=${encodeURIComponent(code)}&channel=${channelName}&token=${token}&user=${encodeURIComponent(me)}`;
   let me = load("chatMenuName") || "Guest", bio = load("chatMenuBio") || "";
-  const sendProfile = () => tell({ type: "profile", name: me, bio, avatar: load("chatMenuAvatar") || "" });
+  let plus = false;
+  const styles = {};
+  const dress = (node, pid) => {
+    const s = styles[pid] || {}, pic = node.tagName === "IMG";
+    node.classList.remove("fx-gold", "fx-rainbow", "fx-neon", "deco-gold", "deco-fire", "deco-ice");
+    if (pic && s.deco) node.classList.add("deco-" + s.deco);
+    if (!pic && s.effect) node.classList.add("fx-" + s.effect);
+    return node;
+  };
+  const styled = (pid, text) => { const n = el("span", { textContent: (styles[pid]?.plus ? "★ " : "") + text }); n.dataset.npid = pid; return dress(n, pid); };
+  const sendProfile = () => tell({ type: "profile", effect: load("chatMenuEffect") || "", deco: load("chatMenuDeco") || "", name: me, bio, avatar: load("chatMenuAvatar") || "" });
 
-  const face = (pid) => el("img", { className: "av", alt: "", src: avatars[pid] || "data:image/gif;base64,R0lGODlhAQABAIAAAFrRwAAAACwAAAAAAQABAAACAkQBADs=" });
+  const face = (pid) => dress(el("img", { className: "av", alt: "", src: avatars[pid] || "data:image/gif;base64,R0lGODlhAQABAIAAAFrRwAAAACwAAAAAAQABAAACAkQBADs=" }), pid);
 
   let friends = {}, requests = {}, mod = { on: false, words: [] }, channels = ["general", "games", "memes", "help"];
   try { friends = JSON.parse(load("chatMenuFriends")) || {}; } catch {}
@@ -109,7 +126,7 @@
       av.dataset.pid = p.pid;
       av.title = p.name;
       row.dataset.pid = p.pid;
-      row.append(av, p.name + (p.owner ? " (owner)" : "") + (p.muted ? " (muted)" : "") + " ", el("small", { textContent: p.bio || bios[p.pid] || "" }));
+      row.append(av, styled(p.pid, p.name),  (p.owner ? " (owner)" : "") + (p.muted ? " (muted)" : "") + " ", el("small", { textContent: p.bio || bios[p.pid] || "" }));
       if (owner && p.pid !== myId) {
         row.append(el("button", { textContent: p.muted ? "Unmute" : "Mute", onclick: () => tell({ type: "mute", pid: p.pid }) }),
           el("button", { textContent: "Kick", className: "red", onclick: () => tell({ type: "kick", pid: p.pid }) }));
@@ -123,7 +140,8 @@
   function show(m) {
     const box = el("div", { className: "msg" + (m.pid === myId ? " me" : "") });
     if (m.pid) { const av = face(m.pid); av.dataset.pid = m.pid; box.append(av); }
-    box.append(el("small", { onclick: () => m.pid && openProfile(m.pid), textContent: m.user + "  " + new Date(m.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }));
+    box.append(el("small", { onclick: () => m.pid && openProfile(m.pid), textContent: " " + new Date(m.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }));
+    box.lastChild.prepend(m.pid ? styled(m.pid, m.user) : m.user);
     if (m.file) {
       const src = `${HTTP}/file?room=${encodeURIComponent(room)}&id=${m.file.id}`;
       const kind = m.file.type.split("/")[0];
@@ -198,6 +216,7 @@
     else if (m.type === "friend") { friends[m.pid] = m.name; delete requests[m.pid]; save("chatMenuFriends", JSON.stringify(friends)); renderPeople(); }
     else if (m.type === "channels") { channels = m.list; renderNav(); renderSettings(); if (!channels.includes(channelName)) join("general", $("nav button")); }
     else if (m.type === "settings") { mod = m; renderSettings(); }
+    else if (m.type === "icon") { icons_[code] = m.icon; save("chatMenuIcons", JSON.stringify(icons_)); listServers(); }
     else if (m.type === "blocked") note("Message blocked by chat moderation.");
     else if (m.type === "pong") waiting = false;
     else if (m.type === "people") { people = m.list; renderPeople(); renderSettings(); }
@@ -205,6 +224,9 @@
       avatars[m.pid] = m.avatar;
       bios[m.pid] = m.bio;
       names[m.pid] = m.name;
+      styles[m.pid] = m;
+      root.querySelectorAll(`img[data-pid="${m.pid}"]`).forEach((i) => dress(i, m.pid));
+      root.querySelectorAll(`[data-npid="${m.pid}"]`).forEach((n) => { dress(n, m.pid); n.textContent = (m.plus ? "★ " : "") + m.name; });
       if (m.avatar) root.querySelectorAll(`[data-pid="${m.pid}"]`).forEach((i) => (i.src = m.avatar));
       renderPeople();
     } else if (m.type === "history") {
@@ -271,8 +293,9 @@
     note("Sending " + file.name + "…");
     const status = $("#log").lastChild;
     const [blob, name] = file.type.startsWith("image/") ? await shrink(file) : [file, file.name];
-    let problem = "That file is over 10 MB.";
-    for (let tries = 0; blob.size <= 10 * 1024 * 1024 && tries < 5; tries++) {
+    const max = (plus ? 50 : 10) * 1024 * 1024;
+    let problem = plus ? "That file is over 50 MB." : "That file is over 10 MB. Chat+ allows 50 MB.";
+    for (let tries = 0; blob.size <= max && tries < 5; tries++) {
       try {
         if (channel === channelName && socket.readyState > 1) reconnect();
         const res = await fetch(`${HTTP}/upload?${target}&name=${encodeURIComponent(name)}`,
@@ -331,10 +354,12 @@
   }
 
   function openProfile(pid) {
+    const title = el("h1", {});
+    title.append(styled(pid, names[pid] || people.find((p) => p.pid === pid)?.name || "Guest"));
     const person = people.find((p) => p.pid === pid);
     const pic = face(pid);
     pic.className = "av big";
-    $("#card").replaceChildren(pic, el("h1", { textContent: names[pid] || person?.name || "Guest" }), el("p", { textContent: bios[pid] || "No bio yet." }),
+    $("#card").replaceChildren(pic, title, el("p", { textContent: bios[pid] || "No bio yet." }),
       button("Close", () => ($("#card").hidden = true)));
     if (pid !== myId && !friends[pid]) $("#card").append(button("Add friend", (e) => { if (tell({ type: "befriend", to: pid })) e.target.textContent = "Request sent"; }, "on"));
     $("#card").hidden = false;
@@ -485,9 +510,26 @@
     $("#servers").hidden = false;
   }
 
+  let icons_ = {};
+  try { icons_ = JSON.parse(load("chatMenuIcons")) || {}; } catch {}
+  $("#iconpick").onclick = () => $("#iconfile").click();
+  $("#iconclear").onclick = () => tell({ type: "icon", icon: "" });
+  $("#iconfile").onchange = async (e) => {
+    const f = e.target.files[0];
+    e.target.value = "";
+    if (!f) return;
+    try {
+      const img = await createImageBitmap(f), side = Math.min(img.width, img.height);
+      const canvas = el("canvas", { width: 96, height: 96 });
+      canvas.getContext("2d").drawImage(img, (img.width - side) / 2, (img.height - side) / 2, side, side, 0, 0, 96, 96);
+      if (!tell({ type: "icon", icon: canvas.toDataURL("image/jpeg", 0.8) })) note("Not connected yet.");
+    } catch { note("That picture could not be used."); }
+  };
+
   function listServers() {
     const icons = mine_.map((name) => {
       const icon = button(name.split("-").map((w) => w[0]).join("").slice(0, 2).toUpperCase(), () => openServer(name), name === code ? "on" : "");
+      if (icons_[name]) icon.replaceChildren(el("img", { src: icons_[name], alt: "" }));
       icon.title = name;
       icon.setAttribute("aria-label", name);
       return icon;
@@ -516,6 +558,8 @@
 
   async function addServer(name, creating) {
     const say = (text) => ($("#smsg").textContent = text);
+    await member("status");
+    if (!mine_.includes(name) && mine_.length >= (plus ? 100 : 10)) { $("#servers").hidden = false; return say(plus ? "You are in 100 servers, the maximum." : "You are in 10 servers. Leave one, or get Chat+ for 100."); }
     if (!name) return say("Type a name or link first.");
     say("Checking…");
     try {
@@ -526,6 +570,26 @@
     openServer(name);
     if (creating) { showView("manage"); say("Created! Invite code: chatroom/" + name + " · Link: " + linkFor(name)); }
   }
+  async function member(action, code = "") {
+    try {
+      const res = await fetch(`${HTTP}/plus?action=${action}&token=${token}&user=${encodeURIComponent(me)}&code=${encodeURIComponent(code)}`, { method: "POST" });
+      const data = await res.json();
+      plus = data.plus;
+      $("#buy").hidden = plus;
+      $("#perks").hidden = !plus;
+      return data;
+    } catch { return null; }
+  }
+  const tellPlus = (text) => ($("#pmsg").textContent = text);
+  $("#plusbtn").onclick = async () => { $("#plus").hidden = false; const d = await member("status"); tellPlus(!d ? "Could not reach the server." : d.plus ? "You are a member!" : d.requested ? "Request sent. Enter your code when you get it." : ""); };
+  $("#preq").onclick = async () => tellPlus((await member("request")) ? "Request sent. Ask the seller for your code." : "Could not reach the server.");
+  $("#pclaim").onclick = async () => { const d = await member("claim", $("#pcode").value); tellPlus(d?.plus ? "Welcome to Chat+!" : "That code did not work."); if (d?.plus) sendProfile(); };
+  $("#pclose").onclick = () => ($("#plus").hidden = true);
+  for (const [id, key] of [["effect", "chatMenuEffect"], ["deco", "chatMenuDeco"]]) {
+    $("#" + id).value = load(key) || "";
+    $("#" + id).onchange = (e) => { save(key, e.target.value); sendProfile(); };
+  }
+  member("status");
   $("#gocreate").onclick = () => showView("cform");
   $("#gojoin").onclick = () => showView("jform");
   $("#shut").onclick = () => ($("#servers").hidden = true);

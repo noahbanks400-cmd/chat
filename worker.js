@@ -13,9 +13,50 @@ const CHANNELS = ["general", "games", "memes", "help"];
 const MAX = 10 * 1024 * 1024, PART = 1024 * 1024;
 const CORS = { "Access-Control-Allow-Origin": "*" };
 
+async function hashPid(token) {
+  const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token || crypto.randomUUID()));
+  return [...new Uint8Array(hash)].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
+}
+
+// private page for the person selling Chat+
+const ADMIN = `<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Chat+ admin</title>
+<body style="font:16px system-ui;padding:16px;background:#161b2b;color:#eef0f7"><h1>Chat+ admin</h1><input id="k" type="password" placeholder="Admin password"> <button id="go">Show requests</button><div id="out"></div>
+<script>
+const out = document.getElementById("out");
+async function load(action = "list", pid = "") {
+  const res = await fetch("/admin/api?action=" + action + "&pid=" + pid, { method: "POST", headers: { "x-key": encodeURIComponent(document.getElementById("k").value) } });
+  if (!res.ok) return (out.textContent = "Wrong password, or ADMIN_KEY is not set.");
+  const list = await res.json();
+  out.replaceChildren(...list.map((r) => {
+    const p = document.createElement("p"), b = document.createElement("button");
+    p.textContent = r.name + " · ID " + r.pid.slice(0, 6) + " · " + (r.plus ? "MEMBER " : "code " + r.code + " ");
+    b.textContent = r.plus ? "Remove membership" : "Delete request";
+    b.onclick = () => load("remove", r.pid);
+    p.append(b);
+    return p;
+  }));
+  if (!list.length) out.textContent = "No requests yet.";
+}
+document.getElementById("go").onclick = () => load();
+</script>`;
+
 export default {
-  fetch(request, env) {
-    const room = new URL(request.url).searchParams.get("room");
+  async fetch(request, env) {
+    const url = new URL(request.url);
+    const room = url.searchParams.get("room");
+    const global = () => env.ROOMS.get(env.ROOMS.idFromName("@global"));
+    if (url.pathname === "/admin") return new Response(ADMIN, { headers: { "Content-Type": "text/html; charset=utf-8" } });
+    if (url.pathname === "/admin/api") {
+      if (!env.ADMIN_KEY || request.headers.get("x-key") !== encodeURIComponent(env.ADMIN_KEY)) return new Response("No", { status: 403 });
+      return Response.json(await global().admin(url.searchParams.get("action"), url.searchParams.get("pid")));
+    }
+    if (url.pathname === "/plus" && request.method === "POST") {
+      const q = url.searchParams;
+      if (!q.get("token")) return new Response("No", { status: 400 });
+      const result = await global().membership(q.get("action"), await hashPid(q.get("token")), (q.get("user") || "Guest").slice(0, 20), (q.get("code") || "").trim().toUpperCase());
+      return Response.json(result, { headers: CORS });
+    }
+    if (room?.startsWith("@")) return new Response("Not found", { status: 404 });
     if (!room) {
       if (new URL(request.url).pathname === "/menu.js") return new Response(MENU, { headers: { "Content-Type": "text/javascript; charset=utf-8" } });
       return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Chat</title><body style="background:#10131f"><script src="/menu.js"></script>', { headers: { "Content-Type": "text/html; charset=utf-8" } });
@@ -25,6 +66,33 @@ export default {
 };
 
 export class ChatRoom extends DurableObject {
+  // the next three run only on the "@global" object, which keeps memberships
+  async isPlus(pid) {
+    return !!(await this.ctx.storage.get("plus:" + pid));
+  }
+
+  async membership(action, pid, name, code) {
+    const key = "req:" + pid;
+    let req = await this.ctx.storage.get(key);
+    if (action === "request" && !req) {
+      const letters = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+      req = { pid, name, code: [...crypto.getRandomValues(new Uint8Array(8))].map((b) => letters[b % 32]).join("") };
+      await this.ctx.storage.put(key, req);
+    }
+    if (action === "claim" && req && req.code === code) await this.ctx.storage.put("plus:" + pid, true);
+    return { plus: await this.isPlus(pid), requested: !!req };
+  }
+
+  async admin(action, pid) {
+    if (action === "remove") await this.ctx.storage.delete(["req:" + pid, "plus:" + pid]);
+    const list = [...(await this.ctx.storage.list({ prefix: "req:" })).values()];
+    return Promise.all(list.map(async (r) => ({ ...r, plus: await this.isPlus(r.pid) })));
+  }
+
+  plusFor(pid) {
+    return this.env.ROOMS.get(this.env.ROOMS.idFromName("@global")).isPlus(pid);
+  }
+
   async fetch(request) {
     const url = new URL(request.url);
     if (request.method === "OPTIONS") {
@@ -68,6 +136,7 @@ export class ChatRoom extends DurableObject {
 
   async hello(ws, pid) {
     const say = (data) => ws.send(JSON.stringify(data));
+    say({ type: "icon", icon: (await this.ctx.storage.get("icon")) || "" });
     say({ type: "channels", list: await this.channels() });
     say({ type: "settings", ...((await this.ctx.storage.get("mod")) || { on: false, words: [] }) });
     for (const [key, name] of await this.ctx.storage.list({ prefix: `fr:${pid}:` })) say({ type: "friendreq", pid: key.split(":")[2], name });
@@ -85,9 +154,8 @@ export class ChatRoom extends DurableObject {
     }
   }
 
-  async pid(token) {
-    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token || crypto.randomUUID()));
-    return [...new Uint8Array(hash)].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
+  pid(token) {
+    return hashPid(token);
   }
 
   live() {
@@ -107,10 +175,11 @@ export class ChatRoom extends DurableObject {
 
   async upload(request, url) {
     const fail = (text, status) => new Response(text, { status, headers: CORS });
-    if (Number(request.headers.get("Content-Length")) > MAX) return fail("Too big (10 MB max)", 413);
-    const bytes = new Uint8Array(await request.arrayBuffer());
-    if (!bytes.length || bytes.length > MAX) return fail("Empty or too big", 413);
     const pid = await this.pid(url.searchParams.get("token"));
+    const max = (await this.plusFor(pid)) ? 5 * MAX : MAX;
+    if (Number(request.headers.get("Content-Length")) > max) return fail("File too big", 413);
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    if (!bytes.length || bytes.length > max) return fail("Empty or too big", 413);
     const who = this.live().map((s) => s.deserializeAttachment()).find((a) => a.pid === pid);
     if (!who) return fail("Not connected", 403);
     if (((await this.ctx.storage.get("muted")) || []).includes(pid)) return fail("You are muted", 403);
@@ -217,8 +286,14 @@ export class ChatRoom extends DurableObject {
       if (this.live().some((s) => s.deserializeAttachment().pid === to)) return tell(to, { type: "friend", pid: me.pid, name: me.name });
       return store.put(`ok:${to}:${me.pid}`, me.name);
     }
-    if (["addchannel", "delchannel", "mod"].includes(data?.type)) {
+    if (["addchannel", "delchannel", "mod", "icon"].includes(data?.type)) {
       if (me.pid !== (await store.get("owner"))) return;
+      if (data.type === "icon") {
+        const icon = String(data.icon || "");
+        if (icon && (icon.length > 20000 || !/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(icon))) return;
+        await store.put("icon", icon);
+        return this.send({ type: "icon", icon });
+      }
       if (data.type === "mod") {
         const mod = { on: !!data.on, words: (Array.isArray(data.words) ? data.words : []).map((w) => String(w).trim().toLowerCase().slice(0, 30)).filter(Boolean).slice(0, 100) };
         await store.put("mod", mod);
@@ -248,7 +323,9 @@ export class ChatRoom extends DurableObject {
       const avatar = String(data.avatar || "");
       let name = String(data.name || "Guest").slice(0, 20);
       if (await this.bad(name)) name = "Guest";
-      const profile = { type: "profile", pid: me.pid, name, bio: (await this.bad(String(data.bio || ""))) ? "" : String(data.bio || "").slice(0, 150),
+      const plus = await this.plusFor(me.pid);
+      const pick = (value, list) => (plus && list.includes(value) ? value : "");
+      const profile = { type: "profile", plus, effect: pick(data.effect, ["gold", "rainbow", "neon"]), deco: pick(data.deco, ["gold", "fire", "ice"]), pid: me.pid, name, bio: (await this.bad(String(data.bio || ""))) ? "" : String(data.bio || "").slice(0, 150),
         avatar: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(avatar) && avatar.length < 20000 ? avatar : "" };
       for (const s of this.live()) {
         const a = s.deserializeAttachment();
