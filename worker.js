@@ -47,8 +47,9 @@ export default {
     const global = () => env.ROOMS.get(env.ROOMS.idFromName("@global"));
     if (url.pathname === "/admin") return new Response(ADMIN, { headers: { "Content-Type": "text/html; charset=utf-8" } });
     if (url.pathname === "/admin/api") {
-      if (!env.ADMIN_KEY || request.headers.get("x-key") !== encodeURIComponent(env.ADMIN_KEY)) return new Response("No", { status: 403 });
-      return Response.json(await global().admin(url.searchParams.get("action"), url.searchParams.get("pid")));
+      const given = request.headers.get("x-key") || (await request.text());
+      if (!env.ADMIN_KEY || given !== encodeURIComponent(env.ADMIN_KEY)) return new Response("No", { status: 403, headers: CORS });
+      return Response.json(await global().admin(url.searchParams.get("action"), url.searchParams.get("pid")), { headers: CORS });
     }
     if (url.pathname === "/account" && request.method === "POST") {
       const body = await request.text();
