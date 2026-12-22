@@ -21,12 +21,44 @@ export class ChatRoom extends DurableObject {
     if (url.pathname === "/file") return this.download(url.searchParams.get("id"));
     if (request.headers.get("Upgrade") !== "websocket") return new Response("Not found", { status: 404 });
     const [client, server] = Object.values(new WebSocketPair());
+    const pid = await this.pid(url.searchParams.get("token"));
+    const channel = (url.searchParams.get("channel") || "general").slice(0, 20);
+    const name = (url.searchParams.get("user") || "Guest").slice(0, 20);
     this.ctx.acceptWebSocket(server);
-    server.serializeAttachment({ id: crypto.randomUUID(), last: 0, call: false });
-    const history = (await this.ctx.storage.get("history")) || [];
-    history.forEach((m) => server.send(JSON.stringify(m)));
-    this.count();
+    server.serializeAttachment({ id: crypto.randomUUID(), pid, channel, name, last: 0, call: false });
+    if (((await this.ctx.storage.get("ban:" + pid)) || 0) > Date.now()) {
+      server.send(JSON.stringify({ type: "kicked" }));
+      server.close(4001, "kicked");
+    } else {
+      if (!(await this.ctx.storage.get("owner"))) await this.ctx.storage.put("owner", pid);
+      server.send(JSON.stringify({ type: "you", pid }));
+      for (const [key, avatar] of await this.ctx.storage.list({ prefix: "av:" })) server.send(JSON.stringify({ type: "avatar", pid: key.slice(3), avatar }));
+      const history = (await this.ctx.storage.get("history:" + channel)) || [];
+      history.forEach((m) => server.send(JSON.stringify(m)));
+      await this.people();
+      this.count(channel);
+    }
     return new Response(null, { status: 101, webSocket: client });
+  }
+
+  async pid(token) {
+    const hash = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(token || crypto.randomUUID()));
+    return [...new Uint8Array(hash)].slice(0, 8).map((b) => b.toString(16).padStart(2, "0")).join("");
+  }
+
+  live() {
+    return this.ctx.getWebSockets().filter((s) => s.readyState === 1);
+  }
+
+  async people(skip) {
+    const owner = await this.ctx.storage.get("owner");
+    const muted = (await this.ctx.storage.get("muted")) || [];
+    const list = new Map();
+    for (const s of this.live()) {
+      const a = s.deserializeAttachment();
+      if (s !== skip) list.set(a.pid, { pid: a.pid, name: a.name, owner: a.pid === owner, muted: muted.includes(a.pid) });
+    }
+    this.send({ type: "people", list: [...list.values()] });
   }
 
   async upload(request, url) {
@@ -36,8 +68,10 @@ export class ChatRoom extends DurableObject {
     this.lastUpload = Date.now();
     const bytes = new Uint8Array(await request.arrayBuffer());
     if (!bytes.length || bytes.length > MAX) return fail("Empty or too big", 413);
-    const type = (request.headers.get("Content-Type") || "").toLowerCase();
-    if (type.startsWith("image/") || /\.(png|jpe?g|gif|webp|svg|bmp|heic|heif|avif|tiff?|ico)$/i.test(url.searchParams.get("name") || "")) return fail("Images can't be shared", 415);
+    const pid = await this.pid(url.searchParams.get("token"));
+    const who = this.live().map((s) => s.deserializeAttachment()).find((a) => a.pid === pid);
+    if (!who) return fail("Not connected", 403);
+    if (((await this.ctx.storage.get("muted")) || []).includes(pid)) return fail("You are muted", 403);
     const id = crypto.randomUUID();
     const file = {
       id,
@@ -47,7 +81,7 @@ export class ChatRoom extends DurableObject {
     };
     for (let i = 0; i < file.parts; i++) await this.ctx.storage.put(`f:${id}:${i}`, bytes.slice(i * PART, (i + 1) * PART));
     await this.ctx.storage.put("m:" + id, file);
-    await this.post({ user: (url.searchParams.get("user") || "Guest").slice(0, 20), text: "", file, time: Date.now() });
+    await this.post((url.searchParams.get("channel") || "general").slice(0, 20), { pid, user: who.name, text: "", file, time: Date.now() });
     return new Response("ok", { headers: CORS });
   }
 
@@ -56,7 +90,7 @@ export class ChatRoom extends DurableObject {
     if (!file) return new Response("Gone", { status: 404, headers: CORS });
     const chunks = [];
     for (let i = 0; i < file.parts; i++) chunks.push(await this.ctx.storage.get(`f:${id}:${i}`));
-    const media = /^(video\/|audio\/)/.test(file.type);
+    const media = /^(image\/(png|jpe?g|gif|webp)|video\/|audio\/)/.test(file.type);
     return new Response(new Blob(chunks), { headers: {
       ...CORS,
       "Content-Type": media ? file.type : "application/octet-stream",
@@ -65,8 +99,9 @@ export class ChatRoom extends DurableObject {
     } });
   }
 
-  async post(message) {
-    const history = (await this.ctx.storage.get("history")) || [];
+  async post(channel, message) {
+    const key = "history:" + channel;
+    const history = (await this.ctx.storage.get(key)) || [];
     history.push(message);
     while (history.length > 50) {
       const old = history.shift().file;
@@ -74,50 +109,71 @@ export class ChatRoom extends DurableObject {
       await this.ctx.storage.delete("m:" + old.id);
       for (let i = 0; i < old.parts; i++) await this.ctx.storage.delete(`f:${old.id}:${i}`);
     }
-    await this.ctx.storage.put("history", history);
-    this.send(message);
+    await this.ctx.storage.put(key, history);
+    this.send(message, (a) => a.channel === channel);
   }
 
-  send(data, only) {
-    for (const s of this.ctx.getWebSockets()) {
-      if (only && s.deserializeAttachment().id !== only) continue;
+  send(data, match = () => true) {
+    for (const s of this.live()) {
+      if (!match(s.deserializeAttachment())) continue;
       try { s.send(JSON.stringify(data)); } catch {}
     }
   }
 
-  count(skip) {
-    const n = this.ctx.getWebSockets().filter((s) => s !== skip && s.deserializeAttachment().call).length;
-    this.send({ type: "count", n });
+  count(channel, skip) {
+    const n = this.live().filter((s) => s !== skip && s.deserializeAttachment().call && s.deserializeAttachment().channel === channel).length;
+    this.send({ type: "count", n }, (a) => a.channel === channel);
   }
 
   async webSocketMessage(ws, raw) {
-    if (typeof raw !== "string" || raw.length > 30000) return;
+    if (typeof raw !== "string" || raw.length > 30000 || ws.readyState !== 1) return;
     let data;
     try { data = JSON.parse(raw); } catch { return; }
     const me = ws.deserializeAttachment();
-    if (data?.type === "signal") return this.send({ type: "signal", from: me.id, data: data.data }, data.to);
+    const muted = (await this.ctx.storage.get("muted")) || [];
+    if (data?.type === "signal") return me.call && this.send({ type: "signal", from: me.id, data: data.data }, (a) => a.id === data.to && a.call && a.channel === me.channel);
+    if (data?.type === "leave") return this.drop(ws);
+    if (data?.type === "mute" || data?.type === "kick") {
+      if (me.pid !== (await this.ctx.storage.get("owner")) || data.pid === me.pid) return;
+      const targets = this.live().filter((s) => s.deserializeAttachment().pid === data.pid);
+      const mute = data.type === "mute" && !muted.includes(data.pid);
+      if (data.type === "mute") await this.ctx.storage.put("muted", mute ? [...muted, data.pid] : muted.filter((p) => p !== data.pid));
+      else await this.ctx.storage.put("ban:" + data.pid, Date.now() + 10 * 60 * 1000);
+      for (const s of targets) {
+        if (mute || data.type === "kick") this.drop(s);
+        s.send(JSON.stringify({ type: data.type === "kick" ? "kicked" : mute ? "muted" : "unmuted" }));
+        if (data.type === "kick") s.close(4001, "kicked");
+      }
+      return this.people();
+    }
+    if (data?.type === "avatar") {
+      const avatar = String(data.avatar);
+      if (!/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(avatar) || avatar.length > 20000) return;
+      await this.ctx.storage.put("av:" + me.pid, avatar);
+      return this.send({ type: "avatar", pid: me.pid, avatar });
+    }
+    if (muted.includes(me.pid)) return ws.send(JSON.stringify({ type: "muted" }));
     if (data?.type === "join") {
-      const ids = this.ctx.getWebSockets().map((s) => s.deserializeAttachment()).filter((a) => a.call && a.id !== me.id).map((a) => a.id);
+      const ids = this.live().map((s) => s.deserializeAttachment()).filter((a) => a.call && a.channel === me.channel && a.id !== me.id).map((a) => a.id);
       if (ids.length >= 5) return ws.send(JSON.stringify({ type: "full" }));
       ws.serializeAttachment({ ...me, call: true });
       ws.send(JSON.stringify({ type: "peers", ids }));
-      return this.count();
+      return this.count(me.channel);
     }
-    if (data?.type === "leave") return this.drop(ws);
     const text = String(data?.text || "").slice(0, 500);
     if (!text || Date.now() - me.last < 700) return;
     ws.serializeAttachment({ ...me, last: Date.now() });
-    await this.post({ user: String(data.user || "Guest").slice(0, 20), text, time: Date.now() });
+    await this.post(me.channel, { pid: me.pid, user: me.name, text, time: Date.now() });
   }
 
   drop(ws, closed) {
     const me = ws.deserializeAttachment();
     if (!me.call) return;
     ws.serializeAttachment({ ...me, call: false });
-    this.send({ type: "left", id: me.id });
-    this.count(closed ? ws : null);
+    this.send({ type: "left", id: me.id }, (a) => a.channel === me.channel);
+    this.count(me.channel, closed ? ws : null);
   }
 
-  webSocketClose(ws) { this.drop(ws, true); }
+  async webSocketClose(ws) { this.drop(ws, true); await this.people(ws); }
   webSocketError(ws) { this.drop(ws, true); }
 }
