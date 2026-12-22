@@ -1,12 +1,17 @@
 import { DurableObject } from "cloudflare:workers";
 
+import MENU from "./menu.txt";
+
 const MAX = 10 * 1024 * 1024, PART = 1024 * 1024;
 const CORS = { "Access-Control-Allow-Origin": "*" };
 
 export default {
   fetch(request, env) {
     const room = new URL(request.url).searchParams.get("room");
-    if (!room) return new Response("Chat server is running.");
+    if (!room) {
+      if (new URL(request.url).pathname === "/menu.js") return new Response(MENU, { headers: { "Content-Type": "text/javascript; charset=utf-8" } });
+      return new Response('<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Chat</title><body style="background:#10131f"><script src="/menu.js"></script>', { headers: { "Content-Type": "text/html; charset=utf-8" } });
+    }
     return env.ROOMS.get(env.ROOMS.idFromName(room.slice(0, 60))).fetch(request);
   },
 };
@@ -17,6 +22,7 @@ export class ChatRoom extends DurableObject {
     if (request.method === "OPTIONS") {
       return new Response(null, { headers: { ...CORS, "Access-Control-Allow-Methods": "POST", "Access-Control-Allow-Headers": "Content-Type" } });
     }
+    if (url.pathname === "/exists") return new Response((await this.ctx.storage.get("owner")) ? "yes" : "no", { headers: CORS });
     if (url.pathname === "/upload" && request.method === "POST") return this.upload(request, url);
     if (url.pathname === "/file") return this.download(url.searchParams.get("id"));
     if (request.headers.get("Upgrade") !== "websocket") return new Response("Not found", { status: 404 });
@@ -134,6 +140,7 @@ export class ChatRoom extends DurableObject {
     if (typeof raw !== "string" || raw.length > 30000 || ws.readyState !== 1) return;
     let data;
     try { data = JSON.parse(raw); } catch { return; }
+    if (data?.type === "ping") return ws.send('{"type":"pong"}');
     const me = ws.deserializeAttachment();
     const muted = (await this.ctx.storage.get("muted")) || [];
     if (data?.type === "signal") return me.call && this.send({ type: "signal", from: me.id, data: data.data }, (a) => a.id === data.to && a.call);
@@ -179,7 +186,8 @@ export class ChatRoom extends DurableObject {
     if (data?.type === "join") {
       const ids = this.live().map((s) => s.deserializeAttachment()).filter((a) => a.call && a.id !== me.id).map((a) => a.id);
       if (ids.length >= 5) return ws.send(JSON.stringify({ type: "full" }));
-      ws.serializeAttachment({ ...me, call: true, micOff: false, deaf: false, screen: false });
+      for (const s of this.live()) if (s !== ws && s.deserializeAttachment().pid === me.pid) this.drop(s);
+      ws.serializeAttachment({ ...me, call: true, micOff: !!data.micOff, deaf: !!data.deaf, screen: !!data.screen });
       ws.send(JSON.stringify({ type: "peers", ids }));
       return this.calls();
     }
@@ -197,6 +205,6 @@ export class ChatRoom extends DurableObject {
     this.calls(closed ? ws : null);
   }
 
-  async webSocketClose(ws) { this.drop(ws, true); await this.people(ws); }
+  async webSocketClose(ws) { try { ws.close(1000); } catch {} this.drop(ws, true); await this.people(ws); }
   webSocketError(ws) { this.drop(ws, true); }
 }
