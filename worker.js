@@ -64,14 +64,16 @@ export class ChatRoom extends DurableObject {
   async upload(request, url) {
     const fail = (text, status) => new Response(text, { status, headers: CORS });
     if (Number(request.headers.get("Content-Length")) > MAX) return fail("Too big (10 MB max)", 413);
-    if (Date.now() - (this.lastUpload || 0) < 2000) return fail("Slow down", 429);
-    this.lastUpload = Date.now();
     const bytes = new Uint8Array(await request.arrayBuffer());
     if (!bytes.length || bytes.length > MAX) return fail("Empty or too big", 413);
     const pid = await this.pid(url.searchParams.get("token"));
     const who = this.live().map((s) => s.deserializeAttachment()).find((a) => a.pid === pid);
     if (!who) return fail("Not connected", 403);
     if (((await this.ctx.storage.get("muted")) || []).includes(pid)) return fail("You are muted", 403);
+    this.uploads ||= new Map();
+    const recent = (this.uploads.get(pid) || []).filter((t) => Date.now() - t < 60000);
+    if (recent.length >= 40) return fail("Too many files, wait a minute", 429);
+    this.uploads.set(pid, [...recent, Date.now()]);
     const id = crypto.randomUUID();
     const file = {
       id,
