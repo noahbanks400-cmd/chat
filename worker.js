@@ -14,6 +14,9 @@ export default {
 export class ChatRoom extends DurableObject {
   async fetch(request) {
     const url = new URL(request.url);
+    if (request.method === "OPTIONS") {
+      return new Response(null, { headers: { ...CORS, "Access-Control-Allow-Methods": "POST", "Access-Control-Allow-Headers": "Content-Type" } });
+    }
     if (url.pathname === "/upload" && request.method === "POST") return this.upload(request, url);
     if (url.pathname === "/file") return this.download(url.searchParams.get("id"));
     if (request.headers.get("Upgrade") !== "websocket") return new Response("Not found", { status: 404 });
