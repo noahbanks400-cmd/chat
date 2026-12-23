@@ -89,6 +89,9 @@
   .fx-fire { color: #ff7a29; text-shadow: 0 0 6px #ff3d00; font-weight: 700; } .fx-ocean { color: #4fc3f7; text-shadow: 0 0 6px #0277bd; font-weight: 700; }
   .deco-purple { box-shadow: 0 0 0 2px #b388ff, 0 0 10px #7c4dff; } .deco-emerald { box-shadow: 0 0 0 2px #50fa7b, 0 0 10px #00c853; }
   .banner { height: 70px; border-radius: 8px; margin-bottom: 8px; } .ban-sunset { background: linear-gradient(120deg, #ff5f6d, #ffc371); } .ban-ocean { background: linear-gradient(120deg, #2193b0, #6dd5ed); } .ban-galaxy { background: linear-gradient(120deg, #20002c, #7b2ff7); } .ban-forest { background: linear-gradient(120deg, #134e5e, #71b280); }
+  #shop { z-index: 3; position: absolute; inset: 92px 8px 8px; overflow: auto; padding: 14px; border-radius: 8px; background: #161b2b; } #shop p { margin: 8px 0; } .min > #shop { display: none !important; }
+  .fx-candy { color: #ff79c6; text-shadow: 0 0 6px #8be9fd; font-weight: 700; } .deco-pink { box-shadow: 0 0 0 2px #ff79c6, 0 0 8px #ff79c6; } .deco-sky { box-shadow: 0 0 0 2px #8be9fd, 0 0 8px #8be9fd; } .ban-night { background: linear-gradient(120deg, #0f2027, #2c5364); }
+  .myth { animation: myth 2s linear infinite; font-weight: 700; } @keyframes myth { to { filter: hue-rotate(360deg); } }
   .fx-rainbow { background: linear-gradient(90deg, #ff5c7a, #ffd166, #5ad1c0, #8b8bff); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 700; }
   .deco-gold { box-shadow: 0 0 0 2px #ffd166, 0 0 8px #ffd166; } .deco-fire { box-shadow: 0 0 0 2px #ff5722, 0 0 10px #ff9800; } .deco-ice { box-shadow: 0 0 0 2px #9be8ff, 0 0 10px #4fc3f7; }
   #dms { position: absolute; inset: 92px 8px 8px 64px; overflow: auto; padding: 14px; border-radius: 8px; background: #161b2b; } #dms button { display: block; width: 100%; text-align: left; } .min > #dms { display: none !important; }
@@ -110,18 +113,19 @@
   <div id="home"><h1>Add a server</h1><p><button id="gocreate" class="on">Create My Own</button></p><p><button id="gojoin">Join a Server</button></p></div>
   <div id="cform"><h1>Create your server</h1><p>Server name</p><input type="text" id="sname" maxlength="30"> <button id="create" class="on">Create</button></div>
   <div id="jform"><h1>Join a server</h1><p>Invite code</p><input type="text" id="slink" placeholder="chatroom/server-name"> <button id="joinsrv" class="on">Join Server</button></div>
-  <div id="manage"><h1 id="mname"></h1><p><button id="invite" class="on">Copy invite</button> <button id="leave" class="red">Leave server</button></p><div id="settings" hidden><h1>Server settings</h1><p>Server picture</p><button id="iconpick" class="on">Choose picture</button> <button id="iconclear">Remove</button><input type="file" id="iconfile" accept="image/*" hidden><p>Channels</p><div id="chlist"></div><input type="text" id="cname" maxlength="20" placeholder="New channel"> <button id="addch" class="on">Add channel</button><p>Chat moderation</p><button id="modbtn"></button><p>Extra blocked words (commas between)</p><input type="text" id="words"> <button id="savewords" class="on">Save words</button></div></div>
+  <div id="manage"><h1 id="mname"></h1><p><button id="invite" class="on">Copy invite</button> <button id="leave" class="red">Leave server</button></p><p><button id="boost">⚡ Boost this server (100 coins)</button></p><p>A boost lasts 30 days: 25 MB files and 35 channels for this server.</p><div id="settings" hidden><h1>Server settings</h1><p>Server picture</p><button id="iconpick" class="on">Choose picture</button> <button id="iconclear">Remove</button><input type="file" id="iconfile" accept="image/*" hidden><p>Channels</p><div id="chlist"></div><input type="text" id="cname" maxlength="20" placeholder="New channel"> <button id="addch" class="on">Add channel</button><p>Chat moderation</p><button id="modbtn"></button><p>Extra blocked words (commas between)</p><input type="text" id="words"> <button id="savewords" class="on">Save words</button></div></div>
   <p id="smsg" aria-live="polite"></p></div>
   <div id="plus" hidden><h1>★ Chat+</h1><p>100 servers, 200 MB files, extra name effects and decorations, profile banners, 2,000-character messages, 500-character bios and 50 channels in your servers.</p><div id="buy"><p>Pay the seller, then tap Request. They will give you a code.</p><button id="preq" class="on">Request membership</button><p><input type="text" id="pcode" maxlength="8" placeholder="Your code"> <button id="pclaim">Claim</button></p></div><div id="perks" hidden><p>Name effect</p><select id="effect"><option value="">None</option><option value="gold">Gold</option><option value="rainbow">Rainbow</option><option value="neon">Neon</option><option value="fire">Fire</option><option value="ocean">Ocean</option></select><p>Decoration</p><select id="deco"><option value="">None</option><option value="gold">Gold ring</option><option value="fire">Fire ring</option><option value="ice">Ice ring</option><option value="purple">Purple ring</option><option value="emerald">Emerald ring</option></select><p>Profile banner</p><select id="banner"><option value="">None</option><option value="sunset">Sunset</option><option value="ocean">Ocean</option><option value="galaxy">Galaxy</option><option value="forest">Forest</option></select></div><p id="pmsg" aria-live="polite"></p><button id="pclose">Close</button></div>
+  <div id="shop" hidden><h1 id="coins"></h1><p>Daily quests</p><div id="quests"></div><p>Lucky roll</p><div id="banners"></div><button id="roll" class="on">Roll</button> <button id="peek">Preview token cutscene</button><p id="rollmsg" aria-live="polite"></p><p>Luck potions</p><p id="active"></p><div id="potions"></div><p>Your rolled cosmetics</p><div id="owned"></div><p>Decorations shop</p><div id="items"></div><p id="shopmsg" aria-live="polite"></p><button id="shopclose">Close</button></div>
   <div id="help" hidden><h1>How to use the chat</h1>
   <p><b>Chat:</b> pick a channel at the top, type and tap Send.</p>
   <p><b>Photos, videos and files:</b> tap ＋ and choose one (10 MB max).</p>
-  <p><b>Calls:</b> tap Call. Friends in the same channel tap Call to join (6 people max). Tap Hang up to leave. You stay in the call when you change channel. Sharing your screen needs an iPhone on iOS 27 or later, or a computer.</p>
+  <p><b>Calls:</b> tap Call. Friends in the same channel tap Call to join (6 people max). Tap Hang up to leave. You stay in the call when you change channel or server, until you hang up. Sharing your screen needs an iPhone on iOS 27 or later, or a computer.</p>
   <p><b>Profile picture:</b> tap Profile to set your name, bio and photo.</p><p><b>Servers:</b> tap a round icon to switch, + to create or join, and ⚙ for invites and settings.</p>
   <p><b>Owner:</b> the first person in a room owns it and can mute or kick (10 minutes) from People.</p>
   <p><b>Safety:</b> only share your room code with people you know.</p>
   <button id="ok">Got it</button></div>
-  <div id="setup" hidden><h1>Your profile</h1><img id="preview" class="av big" alt=""> <button id="choose">Choose photo</button><p>Username</p><input type="text" id="uname" maxlength="20"><p>Bio</p><input type="text" id="bio" maxlength="150"><p><button id="done" class="on">Save</button></p><button id="plusbtn">★ Chat+ membership</button><p id="amsg" aria-live="polite"></p><p>Change password</p><input type="password" id="oldpw" placeholder="Current password"> <input type="password" id="newpw" placeholder="New password"> <button id="changepw">Change password</button><p><button id="logout" class="red">Log out</button></p></div>
+  <div id="setup" hidden><h1>Your profile</h1><img id="preview" class="av big" alt=""> <button id="choose">Choose photo</button><p>Username</p><input type="text" id="uname" maxlength="20"><p>Bio</p><input type="text" id="bio" maxlength="150"><p><button id="done" class="on">Save</button></p><button id="plusbtn">★ Chat+ membership</button> <button id="shopbtn">🪙 Quests and shop</button><p id="amsg" aria-live="polite"></p><p>Change password</p><input type="password" id="oldpw" placeholder="Current password"> <input type="password" id="newpw" placeholder="New password"> <button id="changepw">Change password</button><p><button id="logout" class="red">Log out</button></p></div>
   </div>
   <aside id="screens" hidden><button id="fold">Screens ▾</button><div id="feeds"></div></aside>
   <aside id="vc" hidden><div id="who"></div><button id="mute">Mute</button><button id="deaf">Deafen</button><button id="share">Share screen</button></aside>`;
@@ -130,7 +134,7 @@
   const $ = (s) => root.querySelector(s);
   const el = (tag, props) => Object.assign(document.createElement(tag), props);
     let code = "";
-  let screen, micOff = false, deaf = false, inCall = [];
+  let screen, micOff = false, deaf = false, inCall = [], viewCall = [], callSocket = null, callRoom = "", callName = "", callWaiting = false;
   let room, channelName, socket, mic, peers = {}, myId, people = [], avatars = {}, bios = {}, names = {};
   const load = (k) => account.data[k] ?? null;
   let saving;
@@ -146,9 +150,18 @@
   const styles = {};
   const dress = (node, pid) => {
     const s = styles[pid] || {}, pic = node.tagName === "IMG";
-    node.classList.remove("fx-gold", "fx-rainbow", "fx-neon", "fx-fire", "fx-ocean", "deco-gold", "deco-fire", "deco-ice", "deco-purple", "deco-emerald");
+    node.classList.remove("fx-candy", "deco-pink", "deco-sky", "fx-gold", "fx-rainbow", "fx-neon", "fx-fire", "fx-ocean", "deco-gold", "deco-fire", "deco-ice", "deco-purple", "deco-emerald");
     if (pic && s.deco) node.classList.add("deco-" + s.deco);
     if (!pic && s.effect) node.classList.add("fx-" + s.effect);
+    node.classList.remove("myth");
+    node.style.boxShadow = node.style.color = node.style.textShadow = "";
+    const rolled = /^([xm])-([0-9a-f]{6})-([0-9a-f]{6})$/.exec((pic ? s.deco : s.effect) || "");
+    if (rolled) {
+      const [, tier, a, b] = rolled;
+      if (pic) node.style.boxShadow = `0 0 0 2px #${a}, 0 0 10px 3px #${b}`;
+      else { node.style.color = "#" + a; node.style.textShadow = `0 0 7px #${b}`; }
+      if (tier === "m") node.classList.add("myth");
+    }
     return node;
   };
   const styled = (pid, text) => { const n = el("span", { textContent: (styles[pid]?.plus ? "★ " : "") + text }); n.dataset.npid = pid; return dress(n, pid); };
@@ -226,16 +239,36 @@
     delete peers[id];
   }
 
+  const callTell = (data) => {
+    if (callSocket?.readyState !== 1) return false;
+    callSocket.send(JSON.stringify(data));
+    return true;
+  };
+
+  function connectCall() {
+    const ws = (callSocket = new WebSocket(`${SERVER}?room=${encodeURIComponent(callRoom)}&channel=-&token=${token}`));
+    ws.onmessage = (e) => receiveCall(JSON.parse(e.data));
+    ws.onclose = () => setTimeout(() => callSocket === ws && mic && host.isConnected && connectCall(), 2000);
+  }
+
+  function endCallSocket() {
+    const ws = callSocket;
+    callSocket = null;
+    callRoom = "";
+    if (ws) { ws.onclose = ws.onmessage = null; ws.close(); }
+  }
+
   function hangUp() {
     if (!mic) return;
-    tell({ type: "leave" });
+    callTell({ type: "leave" });
+    endCallSocket();
     Object.keys(peers).forEach(closePeer);
     mic.getTracks().forEach((t) => t.stop());
     mic = null;
     screen?.getTracks().forEach((t) => t.stop());
     screen = null;
     micOff = deaf = false;
-    inCall = inCall.filter((p) => peers[p.id]);
+    inCall = [];
     renderCall();
     $("#call").textContent = "Call";
     $("#call").className = "";
@@ -250,7 +283,7 @@
     mic.getTracks().forEach((t) => pc.addTrack(t, mic));
     if (offer) pc.addTransceiver(screen?.getVideoTracks()[0] || "video", { direction: "sendrecv" });
     pc.ontrack = (e) => { if (e.track.kind === "video") { view.srcObject = new MediaStream([e.track]); return queueMicrotask(renderCall); } audio.srcObject = e.streams[0]; audio.play().catch(() => note("Tap anywhere in the chat to hear the call.")); };
-    pc.onicecandidate = (e) => e.candidate && tell({ type: "signal", to: id, data: { ice: e.candidate } });
+    pc.onicecandidate = (e) => e.candidate && callTell({ type: "signal", to: id, data: { ice: e.candidate } });
     pc.onconnectionstatechange = () => {
       if (pc.connectionState !== "failed") return;
       note("Call connection lost. Retrying…");
@@ -261,17 +294,38 @@
 
   async function describe(id, pc) {
     await pc.setLocalDescription();
-    tell({ type: "signal", to: id, data: { sdp: pc.localDescription } });
+    callTell({ type: "signal", to: id, data: { sdp: pc.localDescription } });
+  }
+
+  function receiveCall(m) {
+    if (m.type === "you") {
+      Object.keys(peers).forEach(closePeer);
+      callTell({ type: "join", micOff: micOff || deaf, deaf, screen: !!screen });
+    } else if (m.type === "call") { inCall = m.list; renderCall(); }
+    else if (m.type === "pong") callWaiting = false;
+    else if (m.type === "full") { hangUp(); note("That call is full."); }
+    else if (["muted", "kicked", "banned", "deleted"].includes(m.type)) { hangUp(); note("You were removed from the call."); }
+    else if (m.type === "left") closePeer(m.id);
+    else if (m.type === "peers") { if (mic) m.ids.forEach((id) => describe(id, peer(id, true).pc)); }
+    else if (m.type === "signal") {
+      if (!mic) return;
+      const p = peer(m.from);
+      p.queue = p.queue.then(async () => {
+        if (m.data.ice) return p.pc.addIceCandidate(m.data.ice);
+        await p.pc.setRemoteDescription(m.data.sdp);
+        if (m.data.sdp.type !== "offer") return;
+        const video = videoOf(p.pc);
+        video.direction = "sendrecv";
+        await video.sender.replaceTrack(screen?.getVideoTracks()[0] || null);
+        await describe(m.from, p.pc);
+      }).catch(() => {});
+    }
   }
 
   function receive(m) {
     if (m.type === "you") {
       myId = m.pid;
       sendProfile();
-      if (mic) {
-        Object.keys(peers).forEach(closePeer);
-        tell({ type: "join", micOff: micOff || deaf, deaf, screen: !!screen });
-      }
     } else if (m.type === "friendreq") { requests[m.pid] = m.name; renderPeople(); note(m.name + " sent you a friend request. Open People."); }
     else if (m.type === "friend") { friends[m.pid] = m.name; delete requests[m.pid]; save("chatMenuFriends", JSON.stringify(friends)); renderPeople(); }
     else if (m.type === "channels") { channels = m.list; renderNav(); renderSettings(); if (!channels.includes(channelName)) join("general", $("nav button")); }
@@ -279,6 +333,8 @@
     else if (m.type === "icon") { icons_[code] = m.icon; try { localStorage.setItem("chatMenuIcons", JSON.stringify(icons_)); } catch {} listServers(); }
     else if (m.type === "banned") { socket.onclose = null; restart(""); }
     else if (m.type === "deleted") { socket.onclose = null; $("#leave").click(); }
+    else if (m.type === "boost") { boosted = m.n; $("#boost").textContent = `⚡ Boost this server (100 coins)${m.n ? " · " + m.n + " active" : ""}`; }
+    else if (m.type === "noboost") $("#smsg").textContent = "You need 100 coins to boost.";
     else if (m.type === "blocked") note("Message blocked by chat moderation.");
     else if (m.type === "pong") waiting = false;
     else if (m.type === "people") { people = m.list; renderPeople(); renderSettings(); }
@@ -295,25 +351,10 @@
       if (m.channel !== channelName) return;
       $("#log").textContent = "";
       m.list.forEach(show);
-    } else if (m.type === "call") { inCall = m.list; renderCall(); } else if (m.type === "muted") { hangUp(); note("The owner muted you."); }
+    } else if (m.type === "call") { viewCall = m.list; renderCall(); } else if (m.type === "muted") { if (callRoom === code) hangUp(); note("The owner muted you."); }
     else if (m.type === "unmuted") note("You were unmuted.");
-    else if (m.type === "kicked") { hangUp(); socket.onclose = null; note("You were kicked. Try again in 10 minutes."); }
-    else if (m.type === "full") { hangUp(); note("That call is full."); }
-    else if (m.type === "left") closePeer(m.id);
-    else if (m.type === "peers") { if (mic) m.ids.forEach((id) => describe(id, peer(id, true).pc)); }
-    else if (m.type === "signal") {
-      if (!mic) return;
-      const p = peer(m.from);
-      p.queue = p.queue.then(async () => {
-        if (m.data.ice) return p.pc.addIceCandidate(m.data.ice);
-        await p.pc.setRemoteDescription(m.data.sdp);
-        if (m.data.sdp.type !== "offer") return;
-        const video = videoOf(p.pc);
-        video.direction = "sendrecv";
-        await video.sender.replaceTrack(screen?.getVideoTracks()[0] || null);
-        await describe(m.from, p.pc);
-      }).catch(() => {});
-    } else show(m);
+    else if (m.type === "kicked") { if (callRoom === code) hangUp(); socket.onclose = null; note("You were kicked. Try again in 10 minutes."); }
+    else show(m);
   }
 
   const reconnect = () => { const b = [...root.querySelectorAll("nav button")].find((b) => b.textContent === "# " + channelName); join(channelName, b); };
@@ -356,8 +397,8 @@
     const status = $("#log").lastChild;
     const [blob, name] = file.type.startsWith("image/") ? await shrink(file) : [file, file.name];
     await member("status");
-    const max = (plus ? 200 : 10) * 1024 * 1024, PART = 1024 * 1024;
-    let problem = plus ? "That file is over 200 MB." : "That file is over 10 MB. Chat+ allows 200 MB.";
+    const max = (plus ? 200 : boosted ? 25 : 10) * 1024 * 1024, PART = 1024 * 1024;
+    let problem = plus ? "That file is over 200 MB." : boosted ? "That file is over 25 MB. Chat+ allows 200 MB." : "That file is over 10 MB. Chat+ allows 200 MB.";
     if (blob.size && blob.size <= max) {
       const info = `${target}&id=${crypto.randomUUID()}&size=${blob.size}&name=${encodeURIComponent(name)}&type=${encodeURIComponent(blob.type)}`;
       const total = Math.ceil(blob.size / PART);
@@ -392,6 +433,10 @@
 
   let waiting = false;
   const beat = setInterval(() => {
+    if (callSocket?.readyState === 1) {
+      if (callWaiting) { callWaiting = false; const old = callSocket; old.onclose = null; old.close(); connectCall(); }
+      else callWaiting = callTell({ type: "ping" });
+    }
     if (socket?.readyState !== 1) return;
     if (waiting) { waiting = false; socket.onclose = null; socket.close(); return reconnect(); }
     waiting = tell({ type: "ping" });
@@ -401,6 +446,8 @@
     if (document.visibilityState !== "visible") return;
     waiting = false;
     if (socket?.readyState > 1 && socket.onclose) reconnect();
+    callWaiting = false;
+    if (mic && callSocket?.readyState > 1) connectCall();
     Object.values(peers).forEach((p) => p.audio.play().catch(() => {}));
     if (mic?.getAudioTracks()[0].readyState === "ended") {
       const fresh = await getMic().catch(() => null);
@@ -444,9 +491,9 @@
 
   function renderCall() {
     $("#vc").hidden = !mic;
-    $("#call").textContent = mic ? "Hang up" : inCall.length ? `Join call (${inCall.length})` : "Call";
+    $("#call").textContent = mic ? "Hang up" : viewCall.length ? `Join call (${viewCall.length})` : "Call";
     $("#call").className = mic ? "red" : "";
-    $("#who").replaceChildren(...inCall.map((p) => {
+    $("#who").replaceChildren(el("small", { textContent: "In call: " + callName }), ...inCall.map((p) => {
       const row = el("div", {}), av = face(p.pid);
       av.dataset.pid = p.pid;
       row.dataset.pid = p.pid;
@@ -470,7 +517,7 @@
   function update() {
     mic?.getTracks().forEach((t) => (t.enabled = !micOff && !deaf));
     Object.values(peers).forEach((p) => (p.audio.muted = deaf));
-    tell({ type: "state", micOff: micOff || deaf, deaf, screen: !!screen });
+    callTell({ type: "state", micOff: micOff || deaf, deaf, screen: !!screen });
     renderCall();
   }
   $("#mute").onclick = () => { if (deaf) deaf = micOff = false; else micOff = !micOff; update(); };
@@ -503,7 +550,10 @@
       if (mic || socket !== started || !host.isConnected) return stream.getTracks().forEach((t) => t.stop());
       mic = stream;
     } catch { return note("Allow the microphone to make calls."); }
-    if (!tell({ type: "join" })) return hangUp();
+    if (!code) return hangUp();
+    callRoom = code;
+    callName = isDm() ? "@ " + dmName : code;
+    connectCall();
     renderCall();
     $("#call").textContent = "Hang up";
     $("#call").className = "red";
@@ -579,6 +629,7 @@
   window.__chatMenu = () => {
     hangUp();
     clearInterval(beat);
+    root.querySelector("#cine")?.remove();
     clearInterval(mail);
     document.removeEventListener("visibilitychange", wake);
     if (socket) { socket.onclose = null; socket.close(); }
@@ -618,7 +669,7 @@
     } catch { note("That picture could not be used."); }
   };
 
-  let unread = [];
+  let unread = [], boosted = 0;
   const isDm = () => code.startsWith("dm:");
 
   function renderDms() {
@@ -629,10 +680,9 @@
 
   let dmName = "";
   function openDM(pid, name) {
-    hangUp();
     if (socket) { socket.onclose = socket.onmessage = null; socket.close(); socket = null; }
     code = "dm:" + [account.pid, pid].sort().join(":");
-    dmName = name; people = []; inCall = []; requests = {}; channels = ["general"]; mod = { on: false, words: [] };
+    dmName = name; people = []; viewCall = []; requests = {}; channels = ["general"]; mod = { on: false, words: [] };
     renderPeople(); renderCall(); renderSettings(); renderNav();
     join("general", $("nav button"));
     unread = unread.filter((p) => p !== pid);
@@ -672,9 +722,8 @@
 
   function openServer(name) {
     if (name !== code) {
-      hangUp();
       if (socket) { socket.onclose = socket.onmessage = null; socket.close(); socket = null; }
-      code = name; people = []; inCall = []; requests = {}; channels = ["general"]; mod = { on: false, words: [] }; renderNav(); renderSettings(); renderPeople(); renderCall();
+      code = name; people = []; viewCall = []; requests = {}; channels = ["general"]; mod = { on: false, words: [] }; renderNav(); renderSettings(); renderPeople(); renderCall();
       join("general", $("nav button"));
     }
     if (!mine_.includes(name)) mine_.push(name);
@@ -698,6 +747,191 @@
     openServer(name);
     if (creating) { showView("manage"); say("Created! Invite code: chatroom/" + name + " · Link: " + linkFor(name)); }
   }
+  // Chat+ token cutscene, drawn on a full-screen canvas
+  function tokenCutscene(preview) {
+    if (root.querySelector("#cine")) return;
+    const box = el("div", { id: "cine" });
+    box.style.cssText = "position:fixed;inset:0;z-index:2147483647;background:#000";
+    const c = el("canvas", {}), g = c.getContext("2d");
+    c.style.cssText = "width:100%;height:100%;display:block";
+    const skip = el("button", { textContent: "Skip" });
+    skip.style.cssText = "position:absolute;right:12px;bottom:24px;background:#0008";
+    box.append(c, skip);
+    root.append(box);
+    const W = (c.width = innerWidth), H = (c.height = innerHeight), S = Math.min(W, H);
+    const rnd = (i) => { const v = Math.sin(i * 91.7) * 43758.5; return v - Math.floor(v); };
+    const ease = (t, a, b) => { const x = Math.max(0, Math.min(1, (t - a) / (b - a))); return x * x * (3 - 2 * x); };
+    let start, frame, chimed = false;
+    const close = () => { cancelAnimationFrame(frame); box.remove(); };
+    skip.onclick = close;
+    const circle = (x, y, r, color) => { g.fillStyle = color; g.beginPath(); g.arc(x, y, Math.max(0, r), 0, 7); g.fill(); };
+    const hill = (y, amp, color, shift) => {
+      g.fillStyle = color; g.beginPath(); g.moveTo(0, H * 3);
+      for (let x = 0; x <= W + 20; x += 20) g.lineTo(x, y + Math.sin(x / (S * 0.28) + shift) * amp);
+      g.lineTo(W, H * 3); g.fill();
+    };
+    const tree = (x, y, s) => {
+      g.fillStyle = "#5b3a1e"; g.fillRect(x - s * 0.08, y - s * 0.5, s * 0.16, s * 0.55);
+      [[0, -0.75, 0.34], [-0.24, -0.55, 0.26], [0.24, -0.55, 0.26]].forEach(([dx, dy, r], i) => circle(x + dx * s, y + dy * s, r * s, i ? "#2f7d32" : "#3f9b42"));
+    };
+    const cloud = (x, y, s) => [[0, 0, 1], [-0.9, 0.2, 0.7], [0.9, 0.2, 0.75], [0.35, -0.4, 0.7]].forEach(([dx, dy, r]) => circle(x + dx * s, y + dy * s, r * s, "#fffd"));
+
+    function draw(now) {
+      start ||= now;
+      const t = (now - start) / 1000;
+      const look = ease(t, 3.6, 5.4) * H * 0.6; // looking up moves the world down
+      const dusk = ease(t, 2, 3.4) * 0.35;
+      const sky = g.createLinearGradient(0, 0, 0, H);
+      sky.addColorStop(0, "#1e63c4"); sky.addColorStop(1, "#bfe9ff");
+      g.fillStyle = sky; g.fillRect(0, 0, W, H);
+      g.save();
+      g.translate(0, look);
+      for (let i = 0; i < 9; i++) cloud(((rnd(i) * W + t * 9) % (W + 200)) - 100, -H * 0.55 + rnd(i + 20) * H * 0.8, S * (0.05 + rnd(i + 40) * 0.05));
+      hill(H * 0.62, S * 0.06, "#7fbf6a", 1);
+      hill(H * 0.7, S * 0.05, "#5aa84c", 3.5);
+      for (let i = 0; i < 12; i++) if (i !== 5 && i !== 6) tree((i / 11) * W, H * (0.73 + rnd(i) * 0.05), S * (0.13 + rnd(i + 3) * 0.1));
+      g.fillStyle = "#3f8f37"; g.fillRect(0, H * 0.78, W, H * 2);
+      g.strokeStyle = "#78c95a"; g.lineWidth = 2;
+      for (let i = 0; i < 260; i++) {
+        const x = rnd(i) * W, y = H * 0.78 + rnd(i + 500) * H * 0.24, len = 6 + ((y - H * 0.78) / H) * 90;
+        g.beginPath(); g.moveTo(x, y); g.quadraticCurveTo(x, y - len * 0.6, x + Math.sin(t * 2 + i) * 6, y - len); g.stroke();
+      }
+      g.restore();
+      g.fillStyle = `rgba(10,10,40,${dusk})`; g.fillRect(0, 0, W, H);
+
+      // the light shining down in front of you
+      const beam = ease(t, 2, 3.4);
+      if (beam) {
+        const end = H * 0.86 * beam + look;
+        const light = g.createLinearGradient(0, 0, 0, end);
+        light.addColorStop(0, "rgba(255,250,210,.85)"); light.addColorStop(1, "rgba(255,215,90,.3)");
+        g.fillStyle = light; g.beginPath();
+        g.moveTo(W / 2 - S * 0.07, 0); g.lineTo(W / 2 + S * 0.07, 0); g.lineTo(W / 2 + S * 0.22, end); g.lineTo(W / 2 - S * 0.22, end); g.fill();
+        if (beam === 1) { g.save(); g.translate(W / 2, end); g.scale(1, 0.25); circle(0, 0, S * 0.24, "rgba(255,240,150,.6)"); g.restore(); }
+      }
+
+      // the token comes down out of the clouds
+      const fall = ease(t, 5, 8.2);
+      if (t > 4.6) {
+        const x = W / 2, y = -S * 0.2 + fall * (H * 0.46 + S * 0.2), r = S * (0.04 + fall * 0.2);
+        g.save(); g.translate(x, y);
+        for (let i = 0; i < 14; i++) {
+          g.save(); g.rotate(t * 0.6 + (i * Math.PI) / 7);
+          g.fillStyle = `rgba(255,225,120,${0.28 * fall})`;
+          g.beginPath(); g.moveTo(0, 0); g.lineTo(r * 3.6, -r * 0.22); g.lineTo(r * 3.6, r * 0.22); g.fill(); g.restore();
+        }
+        g.shadowColor = "#ffd700"; g.shadowBlur = 40;
+        const spin = t < 8 ? Math.cos(t * 6) : 1;
+        g.scale(Math.abs(spin) * 0.9 + 0.1, 1);
+        circle(0, 0, r, "#b8860b"); g.shadowBlur = 0; circle(0, 0, r * 0.88, "#ffd700"); circle(0, 0, r * 0.68, "#ffec80");
+        g.fillStyle = "#8a5a00"; g.font = `900 ${r * 0.72}px system-ui`; g.textAlign = "center"; g.textBaseline = "middle"; g.fillText("C+", 0, r * 0.04);
+        g.restore();
+        for (let i = 0; i < 40; i++) {
+          const p = (t * 0.5 + rnd(i)) % 1, a = rnd(i + 7) * 6.28;
+          circle(x + Math.cos(a) * r * (1 + p * 2.5), y + Math.sin(a) * r * (1 + p * 2.5), (1 - p) * 4 * fall, "#fff3a0");
+        }
+        if (t < 6.5) for (let i = 0; i < 5; i++) cloud(W / 2 + (i - 2) * S * (0.14 + ease(t, 5, 6.5) * 0.3), S * 0.03, S * 0.09 * (1 - ease(t, 5.6, 6.5)));
+      }
+
+      // golden flash, then the reveal
+      const flash = ease(t, 8.3, 8.9) * (1 - ease(t, 9.1, 10.3));
+      if (flash) {
+        if (!chimed) { chimed = true; chime(); }
+        const gold = g.createRadialGradient(W / 2, H * 0.46, 0, W / 2, H * 0.46, Math.max(W, H));
+        gold.addColorStop(0, `rgba(255,255,230,${flash})`); gold.addColorStop(1, `rgba(255,185,0,${flash})`);
+        g.fillStyle = gold; g.fillRect(0, 0, W, H);
+      }
+      if (t > 9.4) {
+        g.globalAlpha = ease(t, 9.4, 10.2);
+        g.textAlign = "center"; g.lineWidth = 6; g.strokeStyle = "#5a3a00"; g.fillStyle = "#ffe866";
+        g.font = `900 ${S * 0.085}px system-ui`;
+        g.strokeText("CHAT+ TOKEN", W / 2, H * 0.76); g.fillText("CHAT+ TOKEN", W / 2, H * 0.76);
+        g.font = `700 ${S * 0.04}px system-ui`;
+        const line = preview ? "Preview only" : "Chat+ is yours for free!";
+        g.strokeText(line, W / 2, H * 0.82); g.fillStyle = "#fff"; g.fillText(line, W / 2, H * 0.82);
+        g.globalAlpha = 1;
+        skip.textContent = "Continue";
+      }
+      frame = requestAnimationFrame(draw);
+    }
+
+    function chime() {
+      try {
+        const audio = new AudioContext();
+        [523, 659, 784, 1047].forEach((note, i) => {
+          const o = audio.createOscillator(), v = audio.createGain(), at = audio.currentTime + i * 0.12;
+          o.frequency.value = note; v.gain.setValueAtTime(0.1, at); v.gain.exponentialRampToValueAtTime(0.001, at + 1.4);
+          o.connect(v).connect(audio.destination); o.start(at); o.stop(at + 1.5);
+        });
+        setTimeout(() => audio.close(), 2500);
+      } catch {}
+    }
+    frame = requestAnimationFrame(draw);
+  }
+
+  async function shop(action = "status", item = "") {
+    let data;
+    try {
+      const res = await fetch(`${HTTP}/shop?action=${action}&item=${encodeURIComponent(item)}&token=${token}`, { method: "POST" });
+      if (!res.ok) throw new Error();
+      data = await res.json();
+    } catch { return ($("#shopmsg").textContent = "Could not reach the server."); }
+    $("#coins").textContent = "🪙 " + data.coins + " chat coins";
+    const list = (items) => items.map((i) => i.name).join(", ");
+    const r = data.rotation;
+    $("#banners").replaceChildren(...[["This week (5%)", r.weekly], ["This month (8%)", r.monthly], ["This season (10%)", r.seasonal], [`Mythic + free Chat+ (1 in ${data.odds.toLocaleString("en-US")})`, r.mythic]]
+      .map(([label, items]) => el("p", { textContent: label + ": " + list(items) })));
+    $("#roll").textContent = "Roll 🪙" + data.cost;
+    $("#roll").disabled = data.coins < data.cost;
+    if (action === "roll") { $("#rollmsg").textContent = data.won; if (data.won.startsWith("JACKPOT")) { tokenCutscene(); member("status").then(sendProfile); } }
+    if (action === "potion") $("#rollmsg").textContent = data.won;
+    const left = data.active ? Math.ceil((data.active.until - Date.now()) / 60000) : 0;
+    $("#active").textContent = [data.golden ? "Golden Potion ready for your next roll." : "", data.active ? `${data.active.name} active: ${left} min left.` : ""].join(" ").trim() || "No potion active.";
+    $("#potions").replaceChildren(...Object.entries(data.potions).map(([id, v]) => {
+      const info = v.hours ? `${v.name}: ${v.hours}h, mythic 1 in ${Math.round(data.odds / v.luck).toLocaleString("en-US")}, cosmetics ×${v.drops}` : `${v.name}: one roll, 1 in 2 chance of the Chat+ token`;
+      const row = el("p", { textContent: info + " " });
+      const buy = button("Buy 🪙" + v.cost.toLocaleString("en-US"), () => {
+        if (buy.dataset.sure) return shop("potion", id);
+        buy.dataset.sure = 1;
+        buy.textContent = "Tap again to buy";
+      });
+      buy.disabled = data.coins < v.cost;
+      row.append(buy);
+      return row;
+    }));
+    const slots = { deco: "chatMenuDeco", effect: "chatMenuEffect" };
+    $("#owned").replaceChildren(...Object.entries(data.names).map(([id, name]) => {
+      const [kind, value] = id.split(":"), using = load(slots[kind]) === value;
+      return button((using ? "Take off " : "Use ") + name, () => { save(slots[kind], using ? "" : value); sendProfile(); shop(); }, using ? "on" : "");
+    }));
+    $("#quests").replaceChildren(...data.quests.map((q) => {
+      const row = el("p", { textContent: `${q.label} (${q.have}/${q.need}) +${q.reward} ` });
+      const claim = button(q.claimed ? "Done ✓" : "Claim", () => shop("claim", q.id), !q.claimed && q.have >= q.need ? "on" : "");
+      claim.disabled = q.claimed || q.have < q.need;
+      row.append(claim);
+      return row;
+    }));
+    const labels = { "deco:pink": "Pink ring", "deco:sky": "Sky ring", "banner:night": "Night banner", "effect:candy": "Candy name" };
+    const keys = { deco: "chatMenuDeco", banner: "chatMenuBanner", effect: "chatMenuEffect" };
+    $("#items").replaceChildren(...Object.entries(data.prices).map(([id, price]) => {
+      const [kind, value] = id.split(":"), mine = data.items.includes(id), using = load(keys[kind]) === value;
+      const row = el("p", { textContent: labels[id] + " " });
+      row.append(mine ? button(using ? "Take off" : "Use", () => { save(keys[kind], using ? "" : value); sendProfile(); shop(); }, using ? "on" : "")
+        : button("Buy 🪙" + price, () => (data.coins >= price ? shop("buy", id) : ($("#shopmsg").textContent = "Not enough coins yet."))));
+      return row;
+    }));
+  }
+  $("#shopbtn").onclick = () => { $("#shop").hidden = false; $("#shopmsg").textContent = ""; shop(); };
+  $("#roll").onclick = () => { $("#roll").disabled = true; shop("roll"); };
+  $("#peek").onclick = () => tokenCutscene(true);
+  $("#shopclose").onclick = () => ($("#shop").hidden = true);
+  $("#boost").onclick = (e) => {
+    if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = "Tap again to spend 100 coins"; return; }
+    delete e.target.dataset.sure;
+    e.target.textContent = "⚡ Boost this server (100 coins)";
+    tell({ type: "boost" });
+  };
+
   async function member(action, code = "") {
     try {
       const res = await fetch(`${HTTP}/plus?action=${action}&token=${token}&user=${encodeURIComponent(me)}&code=${encodeURIComponent(code)}`, { method: "POST" });
@@ -728,7 +962,7 @@
   $("#leave").onclick = () => {
     mine_ = mine_.filter((n) => n !== code);
     save("chatMenuServers", JSON.stringify(mine_));
-    hangUp();
+    if (callRoom === code) hangUp();
     if (socket) { socket.onclose = socket.onmessage = null; socket.close(); socket = null; }
     code = ""; people = []; channels = []; renderPeople(); renderNav(); renderSettings();
     $("#log").textContent = "";

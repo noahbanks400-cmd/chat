@@ -8,6 +8,47 @@ const data = englishDataset.build();
 const SAFE = ["assess", "asset", "assign", "assist", "associat", "assum", "assembl", "assert", "assort", "assur"];
 const matcher = new RegExpMatcher({ ...data, whitelistedTerms: [...(data.whitelistedTerms || []), ...SAFE], ...englishRecommendedTransformers });
 const HURTFUL = /\b(kys|kill (yo)?urself|go die|nobody (likes|loves) (you|u)|i hate (you|u)|(you|u|ur|you're|youre)( are| r)?( so)? (ugly|stupid|dumb|worthless|useless|trash|a loser|an idiot))\b/i;
+// daily quests and shop prices: change the numbers here
+const QUESTS = [["visit", "Open the chat today", 1, 10], ["msg", "Send 10 messages", 10, 20], ["call", "Join a voice call", 1, 15], ["file", "Send a file", 1, 15]];
+const SHOP = { "deco:pink": 60, "deco:sky": 60, "banner:night": 80, "effect:candy": 120 };
+const BOOST = 100;
+// lucky roll: [name, colour 1, colour 2]
+const ROLL_COST = 10, MYTHIC_ODDS = 137500;
+const WEEKLY = [["Bubblegum", "ff79c6", "8be9fd"], ["Lava", "ff3d00", "ffd166"], ["Toxic", "39ff14", "0b6e4f"], ["Royal", "7c4dff", "ffd700"], ["Frost", "e0f7ff", "4fc3f7"], ["Peach", "ffb38a", "ff5f8f"], ["Midnight", "304ffe", "00e5ff"], ["Ember", "ff6d00", "8b0000"]];
+const MONTHLY = [["January Beach", "00d4ff", "ffe29a"], ["February Hearts", "ff4d6d", "ffb3c1"], ["March Harvest", "d98c1f", "8d5524"], ["April Rain", "6ea8fe", "b8c0ff"], ["May Maple", "c1440e", "ffb000"], ["June Snowfall", "ffffff", "9ad1ff"], ["July Campfire", "ff7b00", "5a189a"], ["August Wattle", "ffd60a", "70a200"], ["September Blossom", "ffafcc", "a2d2ff"], ["October Pumpkin", "ff7518", "6a0dad"], ["November Jacaranda", "9d7bff", "d0b3ff"], ["December Holly", "d00000", "2dc653"]];
+// Australian seasons, starting with summer
+const SEASONS = [["Summer Sun", "ffbe0b", "fb5607"], ["Autumn Leaves", "bc6c25", "ffd166"], ["Winter Aurora", "80ffdb", "5e60ce"], ["Spring Bloom", "ff8fab", "80ed99"]];
+const MYTHICS = [["Mythic Solar Flare", "fff200", "ff0054"], ["Mythic Golden Dusk", "ffd700", "ff6b00"], ["Mythic Polar Star", "ffffff", "7b2cff"], ["Mythic Prism", "00f5d4", "f15bb5"]];
+
+// luck potions: mythic odds are divided by "luck", cosmetic chances multiplied by "drops"
+const POTIONS = {
+  clover: { name: "Clover Sip", cost: 150, hours: 1, luck: 2, drops: 1.5 },
+  star: { name: "Star Brew", cost: 500, hours: 6, luck: 5, drops: 2 },
+  moon: { name: "Moon Elixir", cost: 1200, hours: 24, luck: 25, drops: 3 },
+  golden: { name: "Golden Potion", cost: 3000 }, // one roll, 1 in 2 chance of the Chat+ token
+};
+
+function rotation() {
+  const now = new Date(), month = now.getUTCMonth();
+  const week = Math.floor((Math.floor(now / 86400000) + 3) / 7); // changes every Monday
+  const season = Math.floor(((month + 1) % 12) / 3);
+  const make = ([name, a, b], kind, tier) => ({ id: `${kind}:${tier === "mythic" ? "m" : "x"}-${a}-${b}`, name: name + (kind === "deco" ? " ring" : " name"), tier });
+  const both = (item, tier) => [make(item, "deco", tier), make(item, "effect", tier)];
+  return {
+    weekly: both(WEEKLY[week % WEEKLY.length], "weekly"),
+    monthly: both(MONTHLY[month], "monthly"),
+    seasonal: both(SEASONS[season], "seasonal"),
+    mythic: both(MYTHICS[season], "mythic"),
+  };
+}
+
+function random(limit) {
+  const max = Math.floor(4294967296 / limit) * limit;
+  let n;
+  do n = crypto.getRandomValues(new Uint32Array(1))[0]; while (n >= max);
+  return n % limit;
+}
+
 const CHANNELS = ["general", "games", "memes", "help"];
 
 const MAX = 10 * 1024 * 1024, PART = 1024 * 1024;
@@ -57,6 +98,12 @@ export default {
       let input;
       try { input = JSON.parse(body); } catch { return new Response("Bad", { status: 400, headers: CORS }); }
       return Response.json(await global().account(input), { headers: CORS });
+    }
+    if (url.pathname === "/shop" && request.method === "POST") {
+      const q = url.searchParams;
+      const who = await global().who(q.get("token"));
+      if (!who) return new Response("Log in first", { status: 403, headers: CORS });
+      return Response.json(await global().shop(who.pid, q.get("action"), q.get("item")), { headers: CORS });
     }
     if (url.pathname === "/plus" && request.method === "POST") {
       const q = url.searchParams;
@@ -207,6 +254,93 @@ export class ChatRoom extends DurableObject {
     await this.ctx.storage.put("unread:" + to + ":" + from, true);
   }
 
+  async purse(pid) {
+    const day = new Date().toISOString().slice(0, 10);
+    const p = (await this.ctx.storage.get("wal:" + pid)) || { coins: 0, items: [] };
+    if (p.day !== day) Object.assign(p, { day, have: {}, claimed: {} });
+    return p;
+  }
+
+  async quest(pid, kind) {
+    const p = await this.purse(pid);
+    p.have[kind] = (p.have[kind] || 0) + 1;
+    await this.ctx.storage.put("wal:" + pid, p);
+  }
+
+  async shop(pid, action, item) {
+    const p = await this.purse(pid);
+    p.have.visit = 1;
+    const q = QUESTS.find((x) => x[0] === item);
+    if (action === "claim" && q && !p.claimed[item] && (p.have[item] || 0) >= q[2]) {
+      p.claimed[item] = true;
+      p.coins += q[3];
+    }
+    if (action === "buy" && SHOP[item] && !p.items.includes(item) && p.coins >= SHOP[item]) {
+      p.coins -= SHOP[item];
+      p.items.push(item);
+    }
+    let won = "";
+    const now = rotation();
+    const active = () => (p.potion?.until > Date.now() ? POTIONS[p.potion.id] : null);
+    const potion = action === "potion" && POTIONS[item];
+    if (potion) {
+      if (p.coins < potion.cost) won = "Not enough coins yet.";
+      else if (item === "golden" && (p.golden || (await this.isPlus(pid)))) won = p.golden ? "You already have a Golden Potion." : "You already have Chat+.";
+      else if (potion.hours && active()) won = "Wait for your current potion to run out first.";
+      else {
+        p.coins -= potion.cost;
+        if (item === "golden") p.golden = true;
+        else p.potion = { id: item, until: Date.now() + potion.hours * 3600000 };
+        won = item === "golden" ? "Golden Potion ready: it is used on your next roll." : potion.name + " is active!";
+      }
+    }
+    if (action === "roll" && p.coins >= ROLL_COST) {
+      p.coins -= ROLL_COST;
+      p.names ||= {};
+      const give = (item) => {
+        if (p.items.includes(item.id)) { p.coins += 5; return "You already have " + item.name + ", so you got 5 coins back."; }
+        p.items.push(item.id);
+        p.names[item.id] = item.name;
+        return "You got " + item.name + "!";
+      };
+      const pickOne = (list) => list[random(list.length)];
+      const boost = active();
+      const golden = !!p.golden;
+      p.golden = false;
+      if (golden ? random(2) === 0 : random(Math.round(MYTHIC_ODDS / (boost?.luck || 1))) === 0) {
+        // the jackpot: free Chat+ and a mythic cosmetic
+        await this.ctx.storage.put("plus:" + pid, true);
+        won = "JACKPOT! A Chat+ token: Chat+ is now yours for free. " + give(pickOne(now.mythic));
+      } else {
+        const r = random(100) / (boost?.drops || 1);
+        won = r < 5 ? give(pickOne(now.weekly)) : r < 13 ? give(pickOne(now.monthly)) : r < 23 ? give(pickOne(now.seasonal)) : "No cosmetic this time.";
+      }
+    }
+    await this.ctx.storage.put("wal:" + pid, p);
+    return { won, potions: POTIONS, golden: !!p.golden, active: active() ? { name: active().name, until: p.potion.until } : null, rotation: now, names: p.names || {}, cost: ROLL_COST, odds: MYTHIC_ODDS, coins: p.coins, items: p.items, prices: SHOP, boost: BOOST,
+      quests: QUESTS.map(([id, label, need, reward]) => ({ id, label, need, reward, have: Math.min(need, p.have[id] || 0), claimed: !!p.claimed[id] })) };
+  }
+
+  async owned(pid) {
+    return (await this.purse(pid)).items;
+  }
+
+  async spend(pid) {
+    const p = await this.purse(pid);
+    if (p.coins < BOOST) return false;
+    p.coins -= BOOST;
+    await this.ctx.storage.put("wal:" + pid, p);
+    return true;
+  }
+
+  hub() {
+    return this.env.ROOMS.get(this.env.ROOMS.idFromName("@global"));
+  }
+
+  async boosts() {
+    return ((await this.ctx.storage.get("boosts")) || []).filter((until) => until > Date.now());
+  }
+
   async register(name, owner) {
     await this.ctx.storage.put("srv:" + name, owner);
   }
@@ -296,6 +430,10 @@ export class ChatRoom extends DurableObject {
     if (((await this.ctx.storage.get("ban:" + pid)) || 0) > Date.now()) {
       server.send(JSON.stringify({ type: "kicked" }));
       server.close(4001, "kicked");
+    } else if (channel === "-") {
+      // a second connection used only for a voice call, so it survives switching servers
+      server.send(JSON.stringify({ type: "you", pid }));
+      this.calls();
     } else {
       if (!dm && !(await this.ctx.storage.get("owner"))) await this.ctx.storage.put("owner", pid);
       server.send(JSON.stringify({ type: "you", pid }));
@@ -324,6 +462,7 @@ export class ChatRoom extends DurableObject {
   async hello(ws, pid) {
     const say = (data) => ws.send(JSON.stringify(data));
     say({ type: "icon", icon: (await this.ctx.storage.get("icon")) || "" });
+    say({ type: "boost", n: (await this.boosts()).length });
     say({ type: "channels", list: await this.channels() });
     say({ type: "settings", ...((await this.ctx.storage.get("mod")) || { on: false, words: [] }) });
     for (const [key, name] of await this.ctx.storage.list({ prefix: `fr:${pid}:` })) say({ type: "friendreq", pid: key.split(":")[2], name });
@@ -373,7 +512,7 @@ export class ChatRoom extends DurableObject {
     let pending = await store.get("u:" + id);
     if (pending && (pending.pid !== pid || pending.size !== size)) return fail("Bad upload", 400);
     if (!pending) {
-      if (size > ((await this.plusFor(pid)) ? 20 * MAX : MAX)) return fail("File too big", 413);
+      if (size > ((await this.plusFor(pid)) ? 20 * MAX : (await this.boosts()).length ? 2.5 * MAX : MAX)) return fail("File too big", 413);
       if (await this.bad(q.get("name") || "")) return fail("Blocked by moderation", 400);
       // clear out unfinished uploads so they do not fill your storage
       let mine = 0;
@@ -396,6 +535,7 @@ export class ChatRoom extends DurableObject {
     const file = { id, size, parts, name: (q.get("name") || "file").slice(0, 80), type: (q.get("type") || "application/octet-stream").slice(0, 100) };
     await store.put("m:" + id, file);
     await store.delete("u:" + id);
+    await this.hub().quest(pid, "file");
     await this.post((q.get("channel") || "general").slice(0, 20), { pid, user: who.name, text: "", file, time: Date.now() });
     return new Response("ok", { headers: CORS });
   }
@@ -453,7 +593,7 @@ export class ChatRoom extends DurableObject {
     this.send(message, (a) => a.channel === channel);
     const dm = await this.ctx.storage.get("dm");
     const other = dm?.find((p) => p !== message.pid);
-    if (other && !this.live().some((s) => s.deserializeAttachment().pid === other)) await this.env.ROOMS.get(this.env.ROOMS.idFromName("@global")).unread(other, message.pid);
+    if (other && !this.live().some((s) => s.deserializeAttachment().pid === other && s.deserializeAttachment().channel !== "-")) await this.env.ROOMS.get(this.env.ROOMS.idFromName("@global")).unread(other, message.pid);
   }
 
   send(data, match = () => true) {
@@ -531,7 +671,7 @@ export class ChatRoom extends DurableObject {
       const channel = String(data.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 20);
       if (!channel) return;
       if (data.type === "addchannel") {
-        if (list.includes(channel) || list.length >= ((await this.plusFor(me.pid)) ? 50 : 20) || (await this.bad(channel))) return;
+        if (list.includes(channel) || list.length >= ((await this.plusFor(me.pid)) ? 50 : (await this.boosts()).length ? 35 : 20) || (await this.bad(channel))) return;
         list = [...list, channel];
       } else {
         if (channel === "general" || !list.includes(channel)) return;
@@ -552,9 +692,10 @@ export class ChatRoom extends DurableObject {
       let name = me.name;
       if (await this.bad(name)) name = "Guest";
       const plus = await this.plusFor(me.pid);
-      const pick = (value, list) => (plus && list.includes(value) ? value : "");
-      const profile = { type: "profile", plus, effect: pick(data.effect, ["gold", "rainbow", "neon", "fire", "ocean"]), deco: pick(data.deco, ["gold", "fire", "ice", "purple", "emerald"]), pid: me.pid, name, bio: (await this.bad(String(data.bio || ""))) ? "" : String(data.bio || "").slice(0, plus ? 500 : 150),
-        banner: pick(data.banner, ["sunset", "ocean", "galaxy", "forest"]),
+      const owned = await this.hub().owned(me.pid);
+      const pick = (value, list, kind) => ((plus && list.includes(value)) || owned.includes(kind + ":" + value) ? value : "");
+      const profile = { type: "profile", plus, effect: pick(data.effect, ["gold", "rainbow", "neon", "fire", "ocean"], "effect"), deco: pick(data.deco, ["gold", "fire", "ice", "purple", "emerald"], "deco"), pid: me.pid, name, bio: (await this.bad(String(data.bio || ""))) ? "" : String(data.bio || "").slice(0, plus ? 500 : 150),
+        banner: pick(data.banner, ["sunset", "ocean", "galaxy", "forest"], "banner"),
         avatar: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(avatar) && avatar.length < 20000 ? avatar : "" };
       for (const s of this.live()) {
         const a = s.deserializeAttachment();
@@ -576,7 +717,14 @@ export class ChatRoom extends DurableObject {
       for (const s of this.live()) if (s !== ws && s.deserializeAttachment().pid === me.pid) this.drop(s);
       ws.serializeAttachment({ ...me, call: true, micOff: !!data.micOff, deaf: !!data.deaf, screen: !!data.screen });
       ws.send(JSON.stringify({ type: "peers", ids }));
+      await this.hub().quest(me.pid, "call");
       return this.calls();
+    }
+    if (data?.type === "boost") {
+      if ((await store.get("dm")) || !(await this.hub().spend(me.pid))) return ws.send('{"type":"noboost"}');
+      const list = [...(await this.boosts()), Date.now() + 30 * 86400000];
+      await store.put("boosts", list);
+      return this.send({ type: "boost", n: list.length });
     }
     let text = String(data?.text || "");
     if (text.length > 500 && !(await this.plusFor(me.pid))) text = text.slice(0, 500);
@@ -586,6 +734,7 @@ export class ChatRoom extends DurableObject {
     if (await this.bad(text)) return ws.send('{"type":"blocked"}');
     if (!(await this.channels()).includes(me.channel)) return;
     await this.post(me.channel, { pid: me.pid, user: me.name, text, time: Date.now() });
+    await this.hub().quest(me.pid, "msg");
   }
 
   drop(ws, closed) {
