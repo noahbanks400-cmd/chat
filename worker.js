@@ -363,6 +363,20 @@ export class ChatRoom extends DurableObject {
 
   async admin(action, pid, hours) {
     const store = this.ctx.storage;
+    if (action === "bless") {
+      const amount = Math.floor(hours);
+      if (amount > 0 && amount <= 1000000 && (await store.get("acct:" + pid))) {
+        const p = await this.purse(pid);
+        p.coins += amount;
+        await store.put("wal:" + pid, p);
+      }
+      action = "users";
+    }
+    if (action === "giveplus" || action === "takeplus") {
+      if (action === "takeplus") await store.delete("plus:" + pid);
+      else if (await store.get("acct:" + pid)) await store.put("plus:" + pid, true);
+      action = "users";
+    }
     if (action === "ban" || action === "unban") {
       const a = await store.get("acct:" + pid);
       if (a) {
@@ -377,7 +391,7 @@ export class ChatRoom extends DurableObject {
     }
     if (action === "users") {
       const all = [...(await store.list({ prefix: "acct:" })).values()];
-      return Promise.all(all.map(async (a) => ({ pid: a.pid, name: a.name, banned: a.banned > Date.now() ? a.banned : 0, plus: await this.isPlus(a.pid) })));
+      return Promise.all(all.map(async (a) => ({ pid: a.pid, name: a.name, banned: a.banned > Date.now() ? a.banned : 0, plus: await this.isPlus(a.pid), coins: (await this.purse(a.pid)).coins })));
     }
     if (action === "delserver") {
       await this.room(pid).wipe();

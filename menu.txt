@@ -98,16 +98,17 @@
   .result { text-align: center; padding: 16px; border-radius: 12px; background: #10131f; font-weight: 700; } .big-roll { font-size: 18px; font-weight: 700; padding: 14px; }
   .pv { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; font-weight: 700; } .pv.round { border-radius: 50%; background: #5ad1c0; } .pv.wide { width: 48px; border-radius: 6px; } #shopmsg { padding: 8px 12px; min-height: 36px; text-align: center; color: #ffd166; }
   .fx-candy { color: #ff79c6; text-shadow: 0 0 6px #8be9fd; font-weight: 700; } .deco-pink { box-shadow: 0 0 0 2px #ff79c6, 0 0 8px #ff79c6; } .deco-sky { box-shadow: 0 0 0 2px #8be9fd, 0 0 8px #8be9fd; } .ban-night { background: linear-gradient(120deg, #0f2027, #2c5364); }
-  .hat { display: inline-block; position: relative; width: 24px; height: 24px; margin: 0 6px 0 -30px; vertical-align: middle; font-size: 15px; line-height: 4px; text-align: right; pointer-events: none; }
-  .hat.big-hat { width: 96px; height: 96px; margin-left: -102px; font-size: 44px; line-height: 20px; }
-  .hat.snow::after { content: ""; position: absolute; left: -2px; right: -2px; bottom: -2px; height: 40%; border-radius: 50% 50% 40% 40% / 90% 90% 20% 20%; background: linear-gradient(#fff, #cfe9ff); }
-  .pv .hat-pv { font-size: 24px; } .pv.snowpv { align-self: center; height: 18px; border-radius: 50% 50% 30% 30% / 90% 90% 20% 20%; background: linear-gradient(#fff, #cfe9ff); }
+  .av { width: 34px; height: 34px; }
+  .hat { display: inline-block; position: relative; width: 34px; height: 34px; margin: 0 6px 0 -40px; vertical-align: middle; pointer-events: none; background: no-repeat right -5px top -7px / 26px; }
+  .hat.snow { background-position: center bottom -5px; background-size: 42px; }
+  .hat.big-hat { width: 96px; height: 96px; margin-left: -102px; background-position: right -14px top -18px; background-size: 64px; } .hat.big-hat.snow { background-position: center bottom -14px; background-size: 116px; }
+  .pv.art { width: 40px; height: 40px; background: center / contain no-repeat; }
   .myth { animation: myth 2s linear infinite; font-weight: 700; } @keyframes myth { to { filter: hue-rotate(360deg); } }
   .fx-rainbow { background: linear-gradient(90deg, #ff5c7a, #ffd166, #5ad1c0, #8b8bff); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 700; }
   .deco-gold { box-shadow: 0 0 0 2px #ffd166, 0 0 8px #ffd166; } .deco-fire { box-shadow: 0 0 0 2px #ff5722, 0 0 10px #ff9800; } .deco-ice { box-shadow: 0 0 0 2px #9be8ff, 0 0 10px #4fc3f7; }
   #dms { position: absolute; inset: 92px 8px 8px 64px; overflow: auto; padding: 14px; border-radius: 8px; background: #161b2b; } #dms button { display: block; width: 100%; text-align: left; } .min > #dms { display: none !important; }
   #help p { margin: 8px 0; }
-  .big { width: 96px; height: 96px; }
+  .av.big { width: 96px; height: 96px; }
   #card { position: absolute; inset: 92px 8px 8px; overflow: auto; padding: 14px; border-radius: 8px; background: #161b2b; text-align: center; overflow-wrap: anywhere; } .min > #card { display: none !important; }
   #vc { position: fixed; z-index: 2147483647; left: 8px; bottom: 8px; width: 190px; max-height: 45vh; overflow: auto; padding: 8px; background: #161b2b; border: 2px solid #5ad1c0; border-radius: 10px; }
   #screens { position: fixed; z-index: 2147483647; left: 8px; top: 8px; width: 300px; max-height: 50vh; overflow: auto; padding: 8px; background: #161b2b; border: 2px solid #5ad1c0; border-radius: 10px; }
@@ -178,7 +179,53 @@
     if (pic) node.dataset.hat = /^h-/.test(s.deco || "") ? s.deco.slice(2) : "";
     return node;
   };
-  const hatText = (code) => (/^[0-9a-f]{4,5}$/.test(code) ? String.fromCodePoint(parseInt(code, 16)) : "");
+  // hand-drawn accessory art on a 32 x 32 grid
+  const C = (x, y, r, f) => `<circle cx="${x}" cy="${y}" r="${r}" fill="${f}"/>`;
+  const E = (x, y, rx, ry, f, a = 0) => `<ellipse cx="${x}" cy="${y}" rx="${rx}" ry="${ry}" fill="${f}" transform="rotate(${a} ${x} ${y})"/>`;
+  const P = (d, f) => `<path d="${d}" fill="${f}"/>`;
+  const L = (d, c, w = 2) => `<path d="${d}" fill="none" stroke="${c}" stroke-width="${w}" stroke-linecap="round"/>`;
+  const petals = (n, dist, rx, ry, f) => Array.from({ length: n }, (_, i) => `<g transform="rotate(${(360 / n) * i} 16 16)">${E(16, 16 - dist, rx, ry, f)}</g>`).join("");
+  const eyes = (y, f = "#222") => C(12, y, 2, f) + C(20, y, 2, f);
+  const ART = {
+    "1f386": petals(10, 10, 1.2, 5, "#ffd166") + petals(5, 6, 1.5, 3, "#ff5c7a") + C(16, 16, 3, "#8be9fd"),
+    "1f3d6": L("M16 12L21 30", "#8d5524") + P("M2 15Q16-6 30 15Q25 11 20 15Q16 11 12 15Q7 11 2 15", "#ff4d6d") + P("M12 15Q13 2 16 4Q19 2 20 15Q16 11 12 15", "#fff"),
+    "1f366": P("M10 16L16 31L22 16Z", "#d99a4e") + C(16, 14, 7, "#ffb3c1") + C(16, 8, 5, "#fff1c9") + C(17, 3, 2.2, "#d00000"),
+    "1f498": P("M16 27C-2 15 6 2 16 10C26 2 34 15 16 27", "#ff4d6d") + L("M3 26L29 6", "#ffd166") + P("M30 5L23 6L28 12Z", "#ffd166"),
+    "1f339": L("M16 16V30", "#2d8a3e") + E(21, 24, 5, 2.5, "#3fae52", -30) + C(16, 11, 9, "#d00036") + L("M11 11Q16 4 20 11Q17 16 14 12Q16 9 17 12", "#ff6b8a", 1.6),
+    "1f36b": P("M7 5H25V28H7Z", "#6b3a1e") + L("M16 6V27M8 12H24M8 20H24", "#9a5b33", 1.5) + P("M7 20H25V29H7Z", "#e63971"),
+    "1f342": P("M5 27C3 9 18 3 29 4C29 18 20 29 5 27", "#e07a1f") + L("M4 29L22 11M11 22V15M16 17H23", "#8a3b0a", 1.5),
+    "1f33e": L("M16 31V8M9 31L12 14M23 31L20 14", "#c99700", 1.5) + [6, 11, 16].map((y) => E(13, y, 2, 4, "#ffd23f", -35) + E(19, y, 2, 4, "#ffd23f", 35)).join(""),
+    "1f344": P("M12 16H20L22 29H10Z", "#f3e3c3") + P("M3 18C3-1 29-1 29 18Z", "#d62828") + C(11, 11, 2.5, "#fff") + C(20, 8, 2, "#fff") + C(23, 15, 2, "#fff"),
+    "1f430": E(11, 9, 3.5, 9, "#fff", -12) + E(21, 9, 3.5, 9, "#fff", 12) + E(11, 9, 1.5, 6, "#ffa6c1", -12) + E(21, 9, 1.5, 6, "#ffa6c1", 12) + C(16, 22, 9, "#fff") + eyes(20) + C(16, 25, 1.8, "#ff6f9c"),
+    "1f95a": E(16, 17, 10, 13, "#8be9fd") + L("M7 14L11 11L16 15L21 11L25 14", "#ff79c6") + L("M7 22H25", "#ffd166", 3),
+    "2614": L("M16 14V27Q16 31 12 28", "#ccc") + P("M2 16C3-1 29-1 30 16Q25 12 21 16Q16 12 11 16Q7 12 2 16", "#4361ee") + [6, 16, 26].map((x) => E(x, 23, 1.2, 2.5, "#8be9fd")).join(""),
+    "1f341": P("M16 1L19 8L24 6L23 13L31 12L26 19L28 22L18 23V31H14V23L4 22L6 19L1 12L9 13L8 6L13 8Z", "#d7261e"),
+    "1f337": L("M16 18V31", "#2d8a3e", 2.5) + E(10, 26, 3, 7, "#3fae52", -40) + P("M7 4L12 9L16 2L20 9L25 4C28 24 4 24 7 4", "#ff5c8a"),
+    "2615": P("M6 13H23V24Q23 30 14 30Q6 30 6 24Z", "#e63946") + L("M23 16Q30 16 28 22Q26 25 22 24", "#e63946", 2.5) + E(14.5, 13, 8.5, 2.5, "#6b3a1e") + L("M11 9Q8 6 11 2M18 9Q15 6 18 2", "#fff", 1.6),
+    "1f9e3": P("M4 8Q16 16 28 8V16Q16 24 4 16Z", "#e63946") + P("M18 18L26 16L28 30L20 31Z", "#c1121f") + L("M8 12L9 18M15 15V20M22 14L23 19", "#fff", 1.5),
+    "2744": [0, 60, 120].map((a) => `<g transform="rotate(${a} 16 16)">${L("M16 2V30M11 5L16 10L21 5M11 27L16 22L21 27", "#bdeaff")}</g>`).join(""),
+    "1f9e4": P("M7 27V9Q13 0 18 9V15Q25 9 26 15L18 24V27Z", "#2a9d8f") + P("M6 25H19V31H6Z", "#fff") + C(12, 14, 2.5, "#fff"),
+    "1f525": L("M5 29L27 23M5 23L27 29", "#7a4a21", 4) + P("M16 1C29 14 26 26 16 26C6 26 3 15 11 8Q11 15 15 15Q12 8 16 1", "#ff6d00") + P("M16 13C24 22 20 25 16 25C11 25 10 19 16 13", "#ffd60a"),
+    "1f9f6": C(15, 15, 12, "#b5179e") + L("M5 11Q16 14 24 6M4 18Q18 20 27 12M8 24Q18 24 27 18M10 5Q20 16 20 26", "#f7aef8", 1.4) + L("M22 24Q27 30 31 26", "#b5179e", 1.6),
+    "1f372": P("M3 17H29Q28 30 16 30Q4 30 3 17", "#457b9d") + E(16, 17, 13, 3.5, "#f4a261") + C(12, 17, 2, "#e63946") + C(20, 16, 2, "#90be6d") + L("M11 11Q8 7 11 3M21 11Q18 7 21 3", "#fff", 1.6),
+    "1f33c": petals(8, 8, 3.5, 7, "#ffd60a") + C(16, 16, 5, "#e85d04"),
+    "1f428": C(6, 10, 6, "#9aa0a6") + C(26, 10, 6, "#9aa0a6") + C(6, 10, 3, "#f4c2c2") + C(26, 10, 3, "#f4c2c2") + C(16, 17, 11, "#b7bdc3") + eyes(14) + E(16, 20, 3, 4.5, "#333"),
+    "1f41d": E(10, 8, 5, 7, "#dff6ff", -30) + E(20, 7, 5, 7, "#dff6ff", 30) + E(16, 19, 12, 9, "#ffca3a") + L("M13 11V27M20 11V27", "#222", 3) + C(7, 17, 1.6, "#222"),
+    "1f338": petals(5, 8, 5.5, 7, "#ffb3c6") + C(16, 16, 3.5, "#ffd166") + petals(5, 3, 0.6, 2, "#d6336c"),
+    "1f98b": E(8, 11, 8, 9, "#4cc9f0", -30) + E(24, 11, 8, 9, "#4cc9f0", 30) + E(10, 23, 5, 6, "#b5179e", 30) + E(22, 23, 5, 6, "#b5179e", -30) + L("M16 9V27M16 9L12 2M16 9L20 2", "#222", 1.8),
+    "1f308": ["#ff595e", "#ffca3a", "#8ac926", "#1982c4", "#6a4c93"].map((c, i) => L(`M${2 + i * 2.6} 26A${14 - i * 2.6} ${14 - i * 2.6} 0 0 1 ${30 - i * 2.6} 26`, c, 2.7)).join(""),
+    "1f383": P("M14 3H19L17 10H14Z", "#3a7d44") + E(16, 19, 14, 11, "#ff7b00") + L("M11 10Q6 19 11 29M21 10Q26 19 21 29", "#d85a00", 1.4) + P("M8 17L11 12L14 17ZM18 17L21 12L24 17ZM8 22L12 24L16 22L20 24L24 22Q16 31 8 22", "#2b1400"),
+    "1f47b": P("M5 30V14C5-2 27-2 27 14V30L22 26L19 30L16 26L13 30L10 26Z", "#f4f4ff") + eyes(13) + E(16, 20, 3, 4, "#222"),
+    "1f987": P("M16 10Q20 6 22 12Q28 6 31 12Q29 22 26 18Q22 16 21 24Q18 20 16 24Q14 20 11 24Q10 16 6 18Q3 22 1 12Q4 6 10 12Q12 6 16 10", "#5a189a") + C(14, 14, 1.3, "#ffd60a") + C(18, 14, 1.3, "#ffd60a"),
+    "1f49c": P("M16 29C-4 15 6-1 16 9C26-1 36 15 16 29", "#9d4edd") + E(9, 10, 3, 2, "#e0aaff", -40),
+    "1f393": P("M8 15V24Q16 29 24 24V15Z", "#333a56") + P("M1 12L16 5L31 12L16 19Z", "#1d2238") + L("M16 12L27 15V25", "#ffd166") + C(27, 26, 2.5, "#ffd166"),
+    "1f33a": petals(5, 8, 6.5, 8, "#ff006e") + C(16, 16, 4, "#9d0208") + L("M16 16L27 4", "#ffd60a") + C(27, 4, 2.5, "#ffd60a"),
+    "1f381": P("M5 14H27V30H5Z", "#d00000") + P("M3 9H29V15H3Z", "#ef233c") + P("M13 9H19V30H13Z", "#ffd60a") + E(11, 6, 5, 3, "#ffd60a", 25) + E(21, 6, 5, 3, "#ffd60a", -25) + C(16, 8, 2.5, "#ffb700"),
+    "1f384": P("M13 26H19V31H13Z", "#7a4a21") + P("M16 3L24 13H21L27 20H23L30 27H2L9 20H5L11 13H8Z", "#1b8a3b") + C(12, 16, 1.8, "#ef233c") + C(20, 21, 1.8, "#ffd60a") + C(11, 24, 1.8, "#4cc9f0") + P("M16 0L17.5 3H21L18 5L19 8L16 6L13 8L14 5L11 3H14.5Z", "#ffd60a"),
+    snow: P("M0 32Q1 22 9 23Q12 15 19 21Q28 18 32 32Z", "#fff") + L("M4 29Q9 26 13 29M19 27Q24 24 28 29", "#bfe3ff", 1.5) + C(7, 14, 1.2, "#fff") + C(27, 11, 1.5, "#fff") + C(17, 9, 1, "#fff"),
+  };
+  const artUrl = (code) => (ART[code] ? `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${ART[code]}</svg>`)}")` : "");
+
   // puts each accessory on top of its profile picture
   const hats = new MutationObserver(() => {
     root.querySelectorAll("img.av").forEach((pic) => {
@@ -188,7 +235,7 @@
       const look = "hat" + (code === "snow" ? " snow" : "") + (pic.classList.contains("big") ? " big-hat" : "");
       if (!hat) pic.after((hat = el("span", { ariaHidden: "true" })));
       if (hat.className !== look) hat.className = look;
-      if (hat.textContent !== hatText(code)) hat.textContent = hatText(code);
+      if (hat.dataset.art !== code) { hat.dataset.art = code; hat.style.backgroundImage = artUrl(code); }
     });
   });
   hats.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-hat"] });
@@ -908,9 +955,8 @@
     const node = el("span", { className: "pv", textContent: kind === "effect" ? "Aa" : "" });
     const rolled = /^([xm])-([0-9a-f]{6})-([0-9a-f]{6})$/.exec(value);
     if (value.startsWith("h-")) {
-      if (value === "h-snow") node.className = "pv snowpv";
-      else node.textContent = hatText(value.slice(2));
-      node.style.fontSize = "24px";
+      node.className = "pv art";
+      node.style.backgroundImage = artUrl(value.slice(2));
       return node;
     }
     if (kind === "banner") node.className = "pv wide ban-" + value;
