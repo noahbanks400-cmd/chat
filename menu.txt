@@ -89,7 +89,14 @@
   .fx-fire { color: #ff7a29; text-shadow: 0 0 6px #ff3d00; font-weight: 700; } .fx-ocean { color: #4fc3f7; text-shadow: 0 0 6px #0277bd; font-weight: 700; }
   .deco-purple { box-shadow: 0 0 0 2px #b388ff, 0 0 10px #7c4dff; } .deco-emerald { box-shadow: 0 0 0 2px #50fa7b, 0 0 10px #00c853; }
   .banner { height: 70px; border-radius: 8px; margin-bottom: 8px; } .ban-sunset { background: linear-gradient(120deg, #ff5f6d, #ffc371); } .ban-ocean { background: linear-gradient(120deg, #2193b0, #6dd5ed); } .ban-galaxy { background: linear-gradient(120deg, #20002c, #7b2ff7); } .ban-forest { background: linear-gradient(120deg, #134e5e, #71b280); }
-  #shop { z-index: 3; position: absolute; inset: 92px 8px 8px; overflow: auto; padding: 14px; border-radius: 8px; background: #161b2b; } #shop p { margin: 8px 0; } .min > #shop { display: none !important; }
+  #shop { position: fixed; z-index: 2147483647; left: 50%; top: 50%; transform: translate(-50%, -50%); width: min(420px, calc(100vw - 16px)); height: min(600px, 88vh); display: flex; flex-direction: column; background: #1a2032; border: 2px solid #5ad1c0; border-radius: 16px; overflow: hidden; }
+  #shop .top { display: flex; align-items: center; gap: 10px; padding: 12px; background: #161b2b; } #shop .top b { flex: 1; font-size: 18px; } #coins { background: #3a3117; color: #ffd166; font-weight: 700; padding: 4px 10px; border-radius: 999px; }
+  #shoptabs { display: flex; padding: 6px; gap: 4px; } #shoptabs button { flex: 1; padding: 8px 2px; }
+  #shopbody { flex: 1; overflow: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; } #shopbody > * { flex: none; }
+  #shop .item { display: flex; align-items: center; gap: 12px; padding: 12px; background: #252d45; border-radius: 12px; } #shop .info { flex: 1; min-width: 0; } #shop .info b { display: block; } #shop progress { width: 100%; height: 6px; accent-color: #5ad1c0; }
+  #shop button.on { background: #5865f2; } #shop button:disabled { opacity: .4; cursor: default; }
+  .result { text-align: center; padding: 16px; border-radius: 12px; background: #10131f; font-weight: 700; } .big-roll { font-size: 18px; font-weight: 700; padding: 14px; }
+  .pv { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; font-weight: 700; } .pv.round { border-radius: 50%; background: #5ad1c0; } .pv.wide { width: 48px; border-radius: 6px; } #shopmsg { padding: 8px 12px; min-height: 36px; text-align: center; color: #ffd166; }
   .fx-candy { color: #ff79c6; text-shadow: 0 0 6px #8be9fd; font-weight: 700; } .deco-pink { box-shadow: 0 0 0 2px #ff79c6, 0 0 8px #ff79c6; } .deco-sky { box-shadow: 0 0 0 2px #8be9fd, 0 0 8px #8be9fd; } .ban-night { background: linear-gradient(120deg, #0f2027, #2c5364); }
   .myth { animation: myth 2s linear infinite; font-weight: 700; } @keyframes myth { to { filter: hue-rotate(360deg); } }
   .fx-rainbow { background: linear-gradient(90deg, #ff5c7a, #ffd166, #5ad1c0, #8b8bff); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 700; }
@@ -116,7 +123,9 @@
   <div id="manage"><h1 id="mname"></h1><p><button id="invite" class="on">Copy invite</button> <button id="leave" class="red">Leave server</button></p><p><button id="boost">⚡ Boost this server (100 coins)</button></p><p>A boost lasts 30 days: 25 MB files and 35 channels for this server.</p><div id="settings" hidden><h1>Server settings</h1><p>Server picture</p><button id="iconpick" class="on">Choose picture</button> <button id="iconclear">Remove</button><input type="file" id="iconfile" accept="image/*" hidden><p>Channels</p><div id="chlist"></div><input type="text" id="cname" maxlength="20" placeholder="New channel"> <button id="addch" class="on">Add channel</button><p>Chat moderation</p><button id="modbtn"></button><p>Extra blocked words (commas between)</p><input type="text" id="words"> <button id="savewords" class="on">Save words</button></div></div>
   <p id="smsg" aria-live="polite"></p></div>
   <div id="plus" hidden><h1>★ Chat+</h1><p>100 servers, 200 MB files, extra name effects and decorations, profile banners, 2,000-character messages, 500-character bios and 50 channels in your servers.</p><div id="buy"><p>Pay the seller, then tap Request. They will give you a code.</p><button id="preq" class="on">Request membership</button><p><input type="text" id="pcode" maxlength="8" placeholder="Your code"> <button id="pclaim">Claim</button></p></div><div id="perks" hidden><p>Name effect</p><select id="effect"><option value="">None</option><option value="gold">Gold</option><option value="rainbow">Rainbow</option><option value="neon">Neon</option><option value="fire">Fire</option><option value="ocean">Ocean</option></select><p>Decoration</p><select id="deco"><option value="">None</option><option value="gold">Gold ring</option><option value="fire">Fire ring</option><option value="ice">Ice ring</option><option value="purple">Purple ring</option><option value="emerald">Emerald ring</option></select><p>Profile banner</p><select id="banner"><option value="">None</option><option value="sunset">Sunset</option><option value="ocean">Ocean</option><option value="galaxy">Galaxy</option><option value="forest">Forest</option></select></div><p id="pmsg" aria-live="polite"></p><button id="pclose">Close</button></div>
-  <div id="shop" hidden><h1 id="coins"></h1><p>Daily quests</p><div id="quests"></div><p>Lucky roll</p><div id="banners"></div><button id="roll" class="on">Roll</button> <button id="peek">Preview token cutscene</button><p id="rollmsg" aria-live="polite"></p><p>Luck potions</p><p id="active"></p><div id="potions"></div><p>Your rolled cosmetics</p><div id="owned"></div><p>Decorations shop</p><div id="items"></div><p id="shopmsg" aria-live="polite"></p><button id="shopclose">Close</button></div>
+  <div id="shop" hidden><div class="top"><b>Rewards</b><span id="coins"></span><button id="shopclose" aria-label="Close">✕</button></div>
+  <div id="shoptabs"><button data-tab="quests">Quests</button><button data-tab="roll">Roll</button><button data-tab="potions">Potions</button><button data-tab="store">Shop</button><button data-tab="mine">Mine</button></div>
+  <div id="shopbody"></div><p id="shopmsg" aria-live="polite"></p></div>
   <div id="help" hidden><h1>How to use the chat</h1>
   <p><b>Chat:</b> pick a channel at the top, type and tap Send.</p>
   <p><b>Photos, videos and files:</b> tap ＋ and choose one (10 MB max).</p>
@@ -869,62 +878,124 @@
     frame = requestAnimationFrame(draw);
   }
 
+  const LABELS = { "deco:pink": "Pink ring", "deco:sky": "Sky ring", "banner:night": "Night banner", "effect:candy": "Candy name" };
+  const SLOTS = { deco: "chatMenuDeco", banner: "chatMenuBanner", effect: "chatMenuEffect" };
+  let tab = "quests", wallet = null, lastRoll = "", busy = false;
+  const say = (text) => ($("#shopmsg").textContent = text);
+
+  function preview(id) {
+    const [kind, value] = id.split(":");
+    const node = el("span", { className: "pv", textContent: kind === "effect" ? "Aa" : "" });
+    const rolled = /^([xm])-([0-9a-f]{6})-([0-9a-f]{6})$/.exec(value);
+    if (kind === "banner") node.className = "pv wide ban-" + value;
+    else if (rolled) {
+      const [, tier, a, b] = rolled;
+      if (kind === "deco") node.style.boxShadow = `0 0 0 3px #${a}, 0 0 10px 4px #${b}`;
+      else { node.style.color = "#" + a; node.style.textShadow = `0 0 7px #${b}`; }
+      if (tier === "m") node.classList.add("myth");
+    } else node.classList.add((kind === "deco" ? "deco-" : "fx-") + value);
+    if (kind === "deco") node.classList.add("round");
+    return node;
+  }
+
+  function card(title, detail, action, icon) {
+    const box = el("div", { className: "item" }), text = el("div", { className: "info" });
+    text.append(el("b", { textContent: title }), el("small", { textContent: detail }));
+    if (icon) box.append(icon);
+    box.append(text);
+    if (action) box.append(action);
+    return box;
+  }
+
+  function price(cost, run) {
+    const b = button("🪙 " + cost.toLocaleString("en-US"), () => {
+      if (b.dataset.sure) return run();
+      b.dataset.sure = 1;
+      b.textContent = "Confirm?";
+    }, "on");
+    b.disabled = busy || wallet.coins < cost;
+    return b;
+  }
+
+  function equip(id) {
+    const [kind, value] = id.split(":"), using = load(SLOTS[kind]) === value;
+    return button(using ? "Take off" : "Wear", () => {
+      save(SLOTS[kind], using ? "" : value);
+      sendProfile();
+      say(using ? "Taken off." : "Equipped!");
+      renderShop();
+    }, using ? "" : "on");
+  }
+
+  function renderShop() {
+    const d = wallet;
+    if (!d) return;
+    $("#coins").textContent = "🪙 " + d.coins.toLocaleString("en-US");
+    root.querySelectorAll("#shoptabs button").forEach((b) => (b.className = b.dataset.tab === tab ? "on" : ""));
+    let rows = [];
+    if (tab === "quests") {
+      rows = d.quests.map((q) => {
+        const claim = button(q.claimed ? "Done ✓" : "Claim", () => shop("claim", q.id), !q.claimed && q.have >= q.need ? "on" : "");
+        claim.disabled = busy || q.claimed || q.have < q.need;
+        const box = card(q.label, `${q.have}/${q.need} · +${q.reward} coins`, claim);
+        const bar = el("progress", { max: q.need, value: q.have });
+        box.querySelector(".info").append(bar);
+        return box;
+      });
+      rows.push(el("small", { textContent: "Quests reset at midnight UTC." }));
+    } else if (tab === "roll") {
+      const r = d.rotation;
+      const roll = button(`Roll · 🪙 ${d.cost}`, () => shop("roll"), "on big-roll");
+      roll.disabled = busy || d.coins < d.cost;
+      rows = [el("div", { className: "result", textContent: lastRoll || "Try your luck!" }), roll,
+        ...[["This week · 5%", r.weekly], ["This month · 8%", r.monthly], ["This season · 10%", r.seasonal], [`Mythic + Chat+ · 1 in ${d.odds.toLocaleString("en-US")}`, r.mythic]]
+          .map(([label, items]) => card(items[0].name.replace(/ (ring|name)$/, ""), label, preview(items[1].id), preview(items[0].id))),
+        button("▶ Preview token cutscene", () => tokenCutscene(true))];
+    } else if (tab === "potions") {
+      const left = d.active ? Math.ceil((d.active.until - Date.now()) / 60000) : 0;
+      const status = [d.golden ? "Golden Potion ready for your next roll." : "", d.active ? `${d.active.name}: ${left} min left.` : ""].join(" ").trim();
+      rows = [el("div", { className: "result", textContent: status || "No potion active." })];
+      for (const [id, v] of Object.entries(d.potions)) {
+        const detail = v.hours ? `${v.hours}h · token 1 in ${Math.round(d.odds / v.luck).toLocaleString("en-US")} · cosmetics ×${v.drops}` : "One roll · 1 in 2 chance of the Chat+ token";
+        const buy = price(v.cost, () => shop("potion", id));
+        if ((v.hours && d.active) || (id === "golden" && (d.golden || plus))) buy.disabled = true;
+        rows.push(card(v.name, detail, buy));
+      }
+    } else if (tab === "store") {
+      rows = Object.entries(d.prices).map(([id, cost]) => card(LABELS[id], d.items.includes(id) ? "Owned" : "Yours forever", d.items.includes(id) ? equip(id) : price(cost, () => shop("buy", id)), preview(id)));
+    } else {
+      rows = d.items.map((id) => card(LABELS[id] || d.names[id] || id, id.startsWith("banner") ? "Banner" : id.startsWith("deco") ? "Ring" : "Name effect", equip(id), preview(id)));
+      if (!rows.length) rows = [el("p", { textContent: "Nothing yet. Buy something in the Shop or try a roll." })];
+    }
+    $("#shopbody").replaceChildren(...rows);
+  }
+
   async function shop(action = "status", item = "") {
-    let data;
+    if (busy) return;
+    busy = true;
+    renderShop();
     try {
       const res = await fetch(`${HTTP}/shop?action=${action}&item=${encodeURIComponent(item)}&token=${token}`, { method: "POST" });
-      if (!res.ok) throw new Error();
-      data = await res.json();
-    } catch { return ($("#shopmsg").textContent = "Could not reach the server."); }
-    $("#coins").textContent = "🪙 " + data.coins + " chat coins";
-    const list = (items) => items.map((i) => i.name).join(", ");
-    const r = data.rotation;
-    $("#banners").replaceChildren(...[["This week (5%)", r.weekly], ["This month (8%)", r.monthly], ["This season (10%)", r.seasonal], [`Mythic + free Chat+ (1 in ${data.odds.toLocaleString("en-US")})`, r.mythic]]
-      .map(([label, items]) => el("p", { textContent: label + ": " + list(items) })));
-    $("#roll").textContent = "Roll 🪙" + data.cost;
-    $("#roll").disabled = data.coins < data.cost;
-    if (action === "roll") { $("#rollmsg").textContent = data.won; if (data.won.startsWith("JACKPOT")) { tokenCutscene(); member("status").then(sendProfile); } }
-    if (action === "potion") $("#rollmsg").textContent = data.won;
-    const left = data.active ? Math.ceil((data.active.until - Date.now()) / 60000) : 0;
-    $("#active").textContent = [data.golden ? "Golden Potion ready for your next roll." : "", data.active ? `${data.active.name} active: ${left} min left.` : ""].join(" ").trim() || "No potion active.";
-    $("#potions").replaceChildren(...Object.entries(data.potions).map(([id, v]) => {
-      const info = v.hours ? `${v.name}: ${v.hours}h, mythic 1 in ${Math.round(data.odds / v.luck).toLocaleString("en-US")}, cosmetics ×${v.drops}` : `${v.name}: one roll, 1 in 2 chance of the Chat+ token`;
-      const row = el("p", { textContent: info + " " });
-      const buy = button("Buy 🪙" + v.cost.toLocaleString("en-US"), () => {
-        if (buy.dataset.sure) return shop("potion", id);
-        buy.dataset.sure = 1;
-        buy.textContent = "Tap again to buy";
-      });
-      buy.disabled = data.coins < v.cost;
-      row.append(buy);
-      return row;
-    }));
-    const slots = { deco: "chatMenuDeco", effect: "chatMenuEffect" };
-    $("#owned").replaceChildren(...Object.entries(data.names).map(([id, name]) => {
-      const [kind, value] = id.split(":"), using = load(slots[kind]) === value;
-      return button((using ? "Take off " : "Use ") + name, () => { save(slots[kind], using ? "" : value); sendProfile(); shop(); }, using ? "on" : "");
-    }));
-    $("#quests").replaceChildren(...data.quests.map((q) => {
-      const row = el("p", { textContent: `${q.label} (${q.have}/${q.need}) +${q.reward} ` });
-      const claim = button(q.claimed ? "Done ✓" : "Claim", () => shop("claim", q.id), !q.claimed && q.have >= q.need ? "on" : "");
-      claim.disabled = q.claimed || q.have < q.need;
-      row.append(claim);
-      return row;
-    }));
-    const labels = { "deco:pink": "Pink ring", "deco:sky": "Sky ring", "banner:night": "Night banner", "effect:candy": "Candy name" };
-    const keys = { deco: "chatMenuDeco", banner: "chatMenuBanner", effect: "chatMenuEffect" };
-    $("#items").replaceChildren(...Object.entries(data.prices).map(([id, price]) => {
-      const [kind, value] = id.split(":"), mine = data.items.includes(id), using = load(keys[kind]) === value;
-      const row = el("p", { textContent: labels[id] + " " });
-      row.append(mine ? button(using ? "Take off" : "Use", () => { save(keys[kind], using ? "" : value); sendProfile(); shop(); }, using ? "on" : "")
-        : button("Buy 🪙" + price, () => (data.coins >= price ? shop("buy", id) : ($("#shopmsg").textContent = "Not enough coins yet."))));
-      return row;
-    }));
+      const data = await res.json();
+      if (!data.rotation || !data.potions) throw new Error("old");
+      const had = wallet?.items.length;
+      wallet = data;
+      if (action === "roll") {
+        lastRoll = data.won;
+        if (data.won.startsWith("JACKPOT")) { tokenCutscene(); member("status").then(sendProfile); }
+      } else if (action === "potion") say(data.won);
+      else if (action === "buy") say(data.items.length > had ? "Bought! Tap Wear to use it." : "Could not buy that.");
+      else if (action === "claim") say("Claimed!");
+    } catch {
+      say("Could not load. Check your connection, and that both server files are updated.");
+    }
+    busy = false;
+    renderShop();
   }
-  $("#shopbtn").onclick = () => { $("#shop").hidden = false; $("#shopmsg").textContent = ""; shop(); };
-  $("#roll").onclick = () => { $("#roll").disabled = true; shop("roll"); };
-  $("#peek").onclick = () => tokenCutscene(true);
+  $("#shopbtn").onclick = () => { $("#shop").hidden = false; say(""); member("status"); shop(); };
   $("#shopclose").onclick = () => ($("#shop").hidden = true);
+  root.querySelectorAll("#shoptabs button").forEach((b) => (b.onclick = () => { tab = b.dataset.tab; say(""); renderShop(); }));
+
   $("#boost").onclick = (e) => {
     if (!e.target.dataset.sure) { e.target.dataset.sure = 1; e.target.textContent = "Tap again to spend 100 coins"; return; }
     delete e.target.dataset.sure;
