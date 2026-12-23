@@ -98,6 +98,10 @@
   .result { text-align: center; padding: 16px; border-radius: 12px; background: #10131f; font-weight: 700; } .big-roll { font-size: 18px; font-weight: 700; padding: 14px; }
   .pv { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; font-weight: 700; } .pv.round { border-radius: 50%; background: #5ad1c0; } .pv.wide { width: 48px; border-radius: 6px; } #shopmsg { padding: 8px 12px; min-height: 36px; text-align: center; color: #ffd166; }
   .fx-candy { color: #ff79c6; text-shadow: 0 0 6px #8be9fd; font-weight: 700; } .deco-pink { box-shadow: 0 0 0 2px #ff79c6, 0 0 8px #ff79c6; } .deco-sky { box-shadow: 0 0 0 2px #8be9fd, 0 0 8px #8be9fd; } .ban-night { background: linear-gradient(120deg, #0f2027, #2c5364); }
+  .hat { display: inline-block; position: relative; width: 24px; height: 24px; margin: 0 6px 0 -30px; vertical-align: middle; font-size: 15px; line-height: 4px; text-align: right; pointer-events: none; }
+  .hat.big-hat { width: 96px; height: 96px; margin-left: -102px; font-size: 44px; line-height: 20px; }
+  .hat.snow::after { content: ""; position: absolute; left: -2px; right: -2px; bottom: -2px; height: 40%; border-radius: 50% 50% 40% 40% / 90% 90% 20% 20%; background: linear-gradient(#fff, #cfe9ff); }
+  .pv .hat-pv { font-size: 24px; } .pv.snowpv { align-self: center; height: 18px; border-radius: 50% 50% 30% 30% / 90% 90% 20% 20%; background: linear-gradient(#fff, #cfe9ff); }
   .myth { animation: myth 2s linear infinite; font-weight: 700; } @keyframes myth { to { filter: hue-rotate(360deg); } }
   .fx-rainbow { background: linear-gradient(90deg, #ff5c7a, #ffd166, #5ad1c0, #8b8bff); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 700; }
   .deco-gold { box-shadow: 0 0 0 2px #ffd166, 0 0 8px #ffd166; } .deco-fire { box-shadow: 0 0 0 2px #ff5722, 0 0 10px #ff9800; } .deco-ice { box-shadow: 0 0 0 2px #9be8ff, 0 0 10px #4fc3f7; }
@@ -171,8 +175,23 @@
       else { node.style.color = "#" + a; node.style.textShadow = `0 0 7px #${b}`; }
       if (tier === "m") node.classList.add("myth");
     }
+    if (pic) node.dataset.hat = /^h-/.test(s.deco || "") ? s.deco.slice(2) : "";
     return node;
   };
+  const hatText = (code) => (/^[0-9a-f]{4,5}$/.test(code) ? String.fromCodePoint(parseInt(code, 16)) : "");
+  // puts each accessory on top of its profile picture
+  const hats = new MutationObserver(() => {
+    root.querySelectorAll("img.av").forEach((pic) => {
+      const code = pic.dataset.hat || "";
+      let hat = pic.nextElementSibling?.classList.contains("hat") ? pic.nextElementSibling : null;
+      if (!code) return hat?.remove();
+      const look = "hat" + (code === "snow" ? " snow" : "") + (pic.classList.contains("big") ? " big-hat" : "");
+      if (!hat) pic.after((hat = el("span", { ariaHidden: "true" })));
+      if (hat.className !== look) hat.className = look;
+      if (hat.textContent !== hatText(code)) hat.textContent = hatText(code);
+    });
+  });
+  hats.observe(root, { subtree: true, childList: true, attributes: true, attributeFilter: ["data-hat"] });
   const styled = (pid, text) => { const n = el("span", { textContent: (styles[pid]?.plus ? "★ " : "") + text }); n.dataset.npid = pid; return dress(n, pid); };
   const sendProfile = () => tell({ type: "profile", banner: load("chatMenuBanner") || "", effect: load("chatMenuEffect") || "", deco: load("chatMenuDeco") || "", name: me, bio, avatar: load("chatMenuAvatar") || "" });
 
@@ -638,6 +657,7 @@
   window.__chatMenu = () => {
     hangUp();
     clearInterval(beat);
+    hats.disconnect();
     root.querySelector("#cine")?.remove();
     clearInterval(mail);
     document.removeEventListener("visibilitychange", wake);
@@ -887,6 +907,12 @@
     const [kind, value] = id.split(":");
     const node = el("span", { className: "pv", textContent: kind === "effect" ? "Aa" : "" });
     const rolled = /^([xm])-([0-9a-f]{6})-([0-9a-f]{6})$/.exec(value);
+    if (value.startsWith("h-")) {
+      if (value === "h-snow") node.className = "pv snowpv";
+      else node.textContent = hatText(value.slice(2));
+      node.style.fontSize = "24px";
+      return node;
+    }
     if (kind === "banner") node.className = "pv wide ban-" + value;
     else if (rolled) {
       const [, tier, a, b] = rolled;
@@ -945,11 +971,13 @@
       rows.push(el("small", { textContent: "Quests reset at midnight UTC." }));
     } else if (tab === "roll") {
       const r = d.rotation;
-      const roll = button(`Roll · 🪙 ${d.cost}`, () => shop("roll"), "on big-roll");
-      roll.disabled = busy || d.coins < d.cost;
+      const roll = button("Roll · Free", () => shop("roll"), "on big-roll");
+      roll.disabled = busy;
       rows = [el("div", { className: "result", textContent: lastRoll || "Try your luck!" }), roll,
-        ...[["This week · 5%", r.weekly], ["This month · 8%", r.monthly], ["This season · 10%", r.seasonal], [`Mythic + Chat+ · 1 in ${d.odds.toLocaleString("en-US")}`, r.mythic]]
+        ...[["This week · 5%", r.weekly], ["This month · 20%", r.monthly], ["This season · 10%", r.seasonal], [`Mythic + Chat+ · 1 in ${d.odds.toLocaleString("en-US")}`, r.mythic]]
           .map(([label, items]) => card(items[0].name.replace(/ (ring|name)$/, ""), label, preview(items[1].id), preview(items[0].id))),
+        el("b", { textContent: "This month’s accessories" }),
+        ...r.monthly.slice(2).map((item) => card(item.name, "Sits on your profile picture", null, preview(item.id))),
         button("▶ Preview token cutscene", () => tokenCutscene(true))];
     } else if (tab === "potions") {
       const left = d.active ? Math.ceil((d.active.until - Date.now()) / 60000) : 0;
@@ -964,7 +992,7 @@
     } else if (tab === "store") {
       rows = Object.entries(d.prices).map(([id, cost]) => card(LABELS[id], d.items.includes(id) ? "Owned" : "Yours forever", d.items.includes(id) ? equip(id) : price(cost, () => shop("buy", id)), preview(id)));
     } else {
-      rows = d.items.map((id) => card(LABELS[id] || d.names[id] || id, id.startsWith("banner") ? "Banner" : id.startsWith("deco") ? "Ring" : "Name effect", equip(id), preview(id)));
+      rows = d.items.map((id) => card(LABELS[id] || d.names[id] || id, id.startsWith("banner") ? "Banner" : id.startsWith("deco:h-") ? "Accessory" : id.startsWith("deco") ? "Ring" : "Name effect", equip(id), preview(id)));
       if (!rows.length) rows = [el("p", { textContent: "Nothing yet. Buy something in the Shop or try a roll." })];
     }
     $("#shopbody").replaceChildren(...rows);

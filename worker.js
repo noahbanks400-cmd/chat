@@ -13,9 +13,24 @@ const QUESTS = [["visit", "Open the chat today", 1, 10], ["msg", "Send 10 messag
 const SHOP = { "deco:pink": 60, "deco:sky": 60, "banner:night": 80, "effect:candy": 120 };
 const BOOST = 100;
 // lucky roll: [name, colour 1, colour 2]
-const ROLL_COST = 10, MYTHIC_ODDS = 137500;
+const ROLL_COST = 0, MYTHIC_ODDS = 137500;
 const WEEKLY = [["Bubblegum", "ff79c6", "8be9fd"], ["Lava", "ff3d00", "ffd166"], ["Toxic", "39ff14", "0b6e4f"], ["Royal", "7c4dff", "ffd700"], ["Frost", "e0f7ff", "4fc3f7"], ["Peach", "ffb38a", "ff5f8f"], ["Midnight", "304ffe", "00e5ff"], ["Ember", "ff6d00", "8b0000"]];
 const MONTHLY = [["January Beach", "00d4ff", "ffe29a"], ["February Hearts", "ff4d6d", "ffb3c1"], ["March Harvest", "d98c1f", "8d5524"], ["April Rain", "6ea8fe", "b8c0ff"], ["May Maple", "c1440e", "ffb000"], ["June Snowfall", "ffffff", "9ad1ff"], ["July Campfire", "ff7b00", "5a189a"], ["August Wattle", "ffd60a", "70a200"], ["September Blossom", "ffafcc", "a2d2ff"], ["October Pumpkin", "ff7518", "6a0dad"], ["November Jacaranda", "9d7bff", "d0b3ff"], ["December Holly", "d00000", "2dc653"]];
+// accessories that sit on your profile picture: [name, emoji code or "snow"], one row per month
+const HATS = [
+  [["Fireworks", "1f386"], ["Beach Umbrella", "1f3d6"], ["Ice Cream", "1f366"]],
+  [["Love Arrow", "1f498"], ["Rose", "1f339"], ["Chocolate", "1f36b"]],
+  [["Autumn Leaf", "1f342"], ["Harvest Wheat", "1f33e"], ["Mushroom", "1f344"]],
+  [["Bunny", "1f430"], ["Easter Egg", "1f95a"], ["Umbrella", "2614"]],
+  [["Maple Leaf", "1f341"], ["Tulip", "1f337"], ["Warm Cocoa", "2615"]],
+  [["Scarf", "1f9e3"], ["Snowflake", "2744"], ["Mittens", "1f9e4"]],
+  [["Campfire", "1f525"], ["Cosy Yarn", "1f9f6"], ["Hot Soup", "1f372"]],
+  [["Blossom", "1f33c"], ["Koala", "1f428"], ["Busy Bee", "1f41d"]],
+  [["Cherry Blossom", "1f338"], ["Butterfly", "1f98b"], ["Rainbow", "1f308"]],
+  [["Pumpkin", "1f383"], ["Ghost", "1f47b"], ["Bat", "1f987"]],
+  [["Purple Heart", "1f49c"], ["Grad Cap", "1f393"], ["Hibiscus", "1f33a"]],
+  [["Little Present", "1f381"], ["Christmas Tree", "1f384"], ["Snow Pile", "snow"]],
+];
 // Australian seasons, starting with summer
 const SEASONS = [["Summer Sun", "ffbe0b", "fb5607"], ["Autumn Leaves", "bc6c25", "ffd166"], ["Winter Aurora", "80ffdb", "5e60ce"], ["Spring Bloom", "ff8fab", "80ed99"]];
 const MYTHICS = [["Mythic Solar Flare", "fff200", "ff0054"], ["Mythic Golden Dusk", "ffd700", "ff6b00"], ["Mythic Polar Star", "ffffff", "7b2cff"], ["Mythic Prism", "00f5d4", "f15bb5"]];
@@ -36,7 +51,7 @@ function rotation() {
   const both = (item, tier) => [make(item, "deco", tier), make(item, "effect", tier)];
   return {
     weekly: both(WEEKLY[week % WEEKLY.length], "weekly"),
-    monthly: both(MONTHLY[month], "monthly"),
+    monthly: [...both(MONTHLY[month], "monthly"), ...HATS[month].map(([name, code]) => ({ id: "deco:h-" + code, name, tier: "monthly" }))],
     seasonal: both(SEASONS[season], "seasonal"),
     mythic: both(MYTHICS[season], "mythic"),
   };
@@ -294,11 +309,12 @@ export class ChatRoom extends DurableObject {
         won = item === "golden" ? "Golden Potion ready: it is used on your next roll." : potion.name + " is active!";
       }
     }
-    if (action === "roll" && p.coins >= ROLL_COST) {
-      p.coins -= ROLL_COST;
+    if (action === "roll" && Date.now() - (p.lastRoll || 0) < 3000) won = "Wait a few seconds between rolls.";
+    else if (action === "roll") {
+      p.lastRoll = Date.now();
       p.names ||= {};
       const give = (item) => {
-        if (p.items.includes(item.id)) { p.coins += 5; return "You already have " + item.name + ", so you got 5 coins back."; }
+        if (p.items.includes(item.id)) return "You already have " + item.name + ".";
         p.items.push(item.id);
         p.names[item.id] = item.name;
         return "You got " + item.name + "!";
@@ -313,7 +329,7 @@ export class ChatRoom extends DurableObject {
         won = "JACKPOT! A Chat+ token: Chat+ is now yours for free. " + give(pickOne(now.mythic));
       } else {
         const r = random(100) / (boost?.drops || 1);
-        won = r < 5 ? give(pickOne(now.weekly)) : r < 13 ? give(pickOne(now.monthly)) : r < 23 ? give(pickOne(now.seasonal)) : "No cosmetic this time.";
+        won = r < 5 ? give(pickOne(now.weekly)) : r < 25 ? give(pickOne(now.monthly)) : r < 35 ? give(pickOne(now.seasonal)) : "No cosmetic this time.";
       }
     }
     await this.ctx.storage.put("wal:" + pid, p);
