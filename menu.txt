@@ -86,6 +86,9 @@
   #plus { z-index: 3; position: absolute; inset: 92px 8px 8px; overflow: auto; padding: 14px; border-radius: 8px; background: #161b2b; } #plus p { margin: 8px 0; } .min > #plus { display: none !important; }
   select { background: #20263a; padding: 8px; border-radius: 6px; }
   .fx-gold { color: #ffd166; font-weight: 700; } .fx-neon { color: #39ff14; text-shadow: 0 0 6px #39ff14; font-weight: 700; }
+  .fx-fire { color: #ff7a29; text-shadow: 0 0 6px #ff3d00; font-weight: 700; } .fx-ocean { color: #4fc3f7; text-shadow: 0 0 6px #0277bd; font-weight: 700; }
+  .deco-purple { box-shadow: 0 0 0 2px #b388ff, 0 0 10px #7c4dff; } .deco-emerald { box-shadow: 0 0 0 2px #50fa7b, 0 0 10px #00c853; }
+  .banner { height: 70px; border-radius: 8px; margin-bottom: 8px; } .ban-sunset { background: linear-gradient(120deg, #ff5f6d, #ffc371); } .ban-ocean { background: linear-gradient(120deg, #2193b0, #6dd5ed); } .ban-galaxy { background: linear-gradient(120deg, #20002c, #7b2ff7); } .ban-forest { background: linear-gradient(120deg, #134e5e, #71b280); }
   .fx-rainbow { background: linear-gradient(90deg, #ff5c7a, #ffd166, #5ad1c0, #8b8bff); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 700; }
   .deco-gold { box-shadow: 0 0 0 2px #ffd166, 0 0 8px #ffd166; } .deco-fire { box-shadow: 0 0 0 2px #ff5722, 0 0 10px #ff9800; } .deco-ice { box-shadow: 0 0 0 2px #9be8ff, 0 0 10px #4fc3f7; }
   #dms { position: absolute; inset: 92px 8px 8px 64px; overflow: auto; padding: 14px; border-radius: 8px; background: #161b2b; } #dms button { display: block; width: 100%; text-align: left; } .min > #dms { display: none !important; }
@@ -109,7 +112,7 @@
   <div id="jform"><h1>Join a server</h1><p>Invite code</p><input type="text" id="slink" placeholder="chatroom/server-name"> <button id="joinsrv" class="on">Join Server</button></div>
   <div id="manage"><h1 id="mname"></h1><p><button id="invite" class="on">Copy invite</button> <button id="leave" class="red">Leave server</button></p><div id="settings" hidden><h1>Server settings</h1><p>Server picture</p><button id="iconpick" class="on">Choose picture</button> <button id="iconclear">Remove</button><input type="file" id="iconfile" accept="image/*" hidden><p>Channels</p><div id="chlist"></div><input type="text" id="cname" maxlength="20" placeholder="New channel"> <button id="addch" class="on">Add channel</button><p>Chat moderation</p><button id="modbtn"></button><p>Extra blocked words (commas between)</p><input type="text" id="words"> <button id="savewords" class="on">Save words</button></div></div>
   <p id="smsg" aria-live="polite"></p></div>
-  <div id="plus" hidden><h1>★ Chat+</h1><p>100 servers, name effects, profile decorations and 200 MB files.</p><div id="buy"><p>Pay the seller, then tap Request. They will give you a code.</p><button id="preq" class="on">Request membership</button><p><input type="text" id="pcode" maxlength="8" placeholder="Your code"> <button id="pclaim">Claim</button></p></div><div id="perks" hidden><p>Name effect</p><select id="effect"><option value="">None</option><option value="gold">Gold</option><option value="rainbow">Rainbow</option><option value="neon">Neon</option></select><p>Decoration</p><select id="deco"><option value="">None</option><option value="gold">Gold ring</option><option value="fire">Fire ring</option><option value="ice">Ice ring</option></select></div><p id="pmsg" aria-live="polite"></p><button id="pclose">Close</button></div>
+  <div id="plus" hidden><h1>★ Chat+</h1><p>100 servers, 200 MB files, extra name effects and decorations, profile banners, 2,000-character messages, 500-character bios and 50 channels in your servers.</p><div id="buy"><p>Pay the seller, then tap Request. They will give you a code.</p><button id="preq" class="on">Request membership</button><p><input type="text" id="pcode" maxlength="8" placeholder="Your code"> <button id="pclaim">Claim</button></p></div><div id="perks" hidden><p>Name effect</p><select id="effect"><option value="">None</option><option value="gold">Gold</option><option value="rainbow">Rainbow</option><option value="neon">Neon</option><option value="fire">Fire</option><option value="ocean">Ocean</option></select><p>Decoration</p><select id="deco"><option value="">None</option><option value="gold">Gold ring</option><option value="fire">Fire ring</option><option value="ice">Ice ring</option><option value="purple">Purple ring</option><option value="emerald">Emerald ring</option></select><p>Profile banner</p><select id="banner"><option value="">None</option><option value="sunset">Sunset</option><option value="ocean">Ocean</option><option value="galaxy">Galaxy</option><option value="forest">Forest</option></select></div><p id="pmsg" aria-live="polite"></p><button id="pclose">Close</button></div>
   <div id="help" hidden><h1>How to use the chat</h1>
   <p><b>Chat:</b> pick a channel at the top, type and tap Send.</p>
   <p><b>Photos, videos and files:</b> tap ＋ and choose one (10 MB max).</p>
@@ -143,13 +146,13 @@
   const styles = {};
   const dress = (node, pid) => {
     const s = styles[pid] || {}, pic = node.tagName === "IMG";
-    node.classList.remove("fx-gold", "fx-rainbow", "fx-neon", "deco-gold", "deco-fire", "deco-ice");
+    node.classList.remove("fx-gold", "fx-rainbow", "fx-neon", "fx-fire", "fx-ocean", "deco-gold", "deco-fire", "deco-ice", "deco-purple", "deco-emerald");
     if (pic && s.deco) node.classList.add("deco-" + s.deco);
     if (!pic && s.effect) node.classList.add("fx-" + s.effect);
     return node;
   };
   const styled = (pid, text) => { const n = el("span", { textContent: (styles[pid]?.plus ? "★ " : "") + text }); n.dataset.npid = pid; return dress(n, pid); };
-  const sendProfile = () => tell({ type: "profile", effect: load("chatMenuEffect") || "", deco: load("chatMenuDeco") || "", name: me, bio, avatar: load("chatMenuAvatar") || "" });
+  const sendProfile = () => tell({ type: "profile", banner: load("chatMenuBanner") || "", effect: load("chatMenuEffect") || "", deco: load("chatMenuDeco") || "", name: me, bio, avatar: load("chatMenuAvatar") || "" });
 
   const face = (pid) => dress(el("img", { className: "av", alt: "", src: avatars[pid] || "data:image/gif;base64,R0lGODlhAQABAIAAAFrRwAAAACwAAAAAAQABAAACAkQBADs=" }), pid);
 
@@ -434,6 +437,7 @@
       button("Close", () => ($("#card").hidden = true)));
     if (pid !== myId && !friends[pid]) $("#card").append(button("Add friend", (e) => { if (tell({ type: "befriend", to: pid })) e.target.textContent = "Request sent"; }, "on"));
     if (pid !== myId && friends[pid]) $("#card").append(button("Message", () => openDM(pid, names[pid] || friends[pid]), "on"));
+    if (styles[pid]?.banner) $("#card").prepend(el("div", { className: "banner ban-" + styles[pid].banner }));
     $("#card").hidden = false;
   }
   root.addEventListener("click", (e) => { const t = e.target.closest("[data-pid]"); if (t) openProfile(t.dataset.pid); });
@@ -699,6 +703,8 @@
       const res = await fetch(`${HTTP}/plus?action=${action}&token=${token}&user=${encodeURIComponent(me)}&code=${encodeURIComponent(code)}`, { method: "POST" });
       const data = await res.json();
       plus = data.plus;
+      $("#msg").maxLength = plus ? 2000 : 500;
+      $("#bio").maxLength = plus ? 500 : 150;
       $("#buy").hidden = plus;
       $("#perks").hidden = !plus;
       return data;
@@ -709,7 +715,7 @@
   $("#preq").onclick = async () => tellPlus((await member("request")) ? "Request sent. Ask the seller for your code." : "Could not reach the server.");
   $("#pclaim").onclick = async () => { const d = await member("claim", $("#pcode").value); tellPlus(d?.plus ? "Welcome to Chat+!" : "That code did not work."); if (d?.plus) sendProfile(); };
   $("#pclose").onclick = () => ($("#plus").hidden = true);
-  for (const [id, key] of [["effect", "chatMenuEffect"], ["deco", "chatMenuDeco"]]) {
+  for (const [id, key] of [["effect", "chatMenuEffect"], ["deco", "chatMenuDeco"], ["banner", "chatMenuBanner"]]) {
     $("#" + id).value = load(key) || "";
     $("#" + id).onchange = (e) => { save(key, e.target.value); sendProfile(); };
   }

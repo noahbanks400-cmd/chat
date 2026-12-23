@@ -531,7 +531,7 @@ export class ChatRoom extends DurableObject {
       const channel = String(data.name).toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 20);
       if (!channel) return;
       if (data.type === "addchannel") {
-        if (list.includes(channel) || list.length >= 20 || (await this.bad(channel))) return;
+        if (list.includes(channel) || list.length >= ((await this.plusFor(me.pid)) ? 50 : 20) || (await this.bad(channel))) return;
         list = [...list, channel];
       } else {
         if (channel === "general" || !list.includes(channel)) return;
@@ -553,7 +553,8 @@ export class ChatRoom extends DurableObject {
       if (await this.bad(name)) name = "Guest";
       const plus = await this.plusFor(me.pid);
       const pick = (value, list) => (plus && list.includes(value) ? value : "");
-      const profile = { type: "profile", plus, effect: pick(data.effect, ["gold", "rainbow", "neon"]), deco: pick(data.deco, ["gold", "fire", "ice"]), pid: me.pid, name, bio: (await this.bad(String(data.bio || ""))) ? "" : String(data.bio || "").slice(0, 150),
+      const profile = { type: "profile", plus, effect: pick(data.effect, ["gold", "rainbow", "neon", "fire", "ocean"]), deco: pick(data.deco, ["gold", "fire", "ice", "purple", "emerald"]), pid: me.pid, name, bio: (await this.bad(String(data.bio || ""))) ? "" : String(data.bio || "").slice(0, plus ? 500 : 150),
+        banner: pick(data.banner, ["sunset", "ocean", "galaxy", "forest"]),
         avatar: /^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(avatar) && avatar.length < 20000 ? avatar : "" };
       for (const s of this.live()) {
         const a = s.deserializeAttachment();
@@ -577,7 +578,9 @@ export class ChatRoom extends DurableObject {
       ws.send(JSON.stringify({ type: "peers", ids }));
       return this.calls();
     }
-    const text = String(data?.text || "").slice(0, 500);
+    let text = String(data?.text || "");
+    if (text.length > 500 && !(await this.plusFor(me.pid))) text = text.slice(0, 500);
+    text = text.slice(0, 2000);
     if (!text || Date.now() - me.last < 700) return;
     ws.serializeAttachment({ ...me, last: Date.now() });
     if (await this.bad(text)) return ws.send('{"type":"blocked"}');
