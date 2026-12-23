@@ -133,6 +133,18 @@ export class ChatRoom extends DurableObject {
       await store.delete("sess:" + session);
       return { ok: true };
     }
+    if (action === "inbox") {
+      const from = [...(await store.list({ prefix: "unread:" + a.pid + ":" })).keys()].map((k) => k.split(":")[2]);
+      return { ok: true, from };
+    }
+    if (action === "read") {
+      await store.delete("unread:" + a.pid + ":" + username);
+      return { ok: true };
+    }
+    if (action === "unfriend") {
+      await store.delete("pal:" + [a.pid, String(username)].sort().join(":"));
+      return { ok: true };
+    }
     if (action === "save" && data && typeof data === "object") a.data = data;
     if (action === "rename") {
       if (!goodName) return fail("Usernames are 3 to 20 letters, numbers or spaces.");
@@ -175,6 +187,26 @@ export class ChatRoom extends DurableObject {
     return this.env.ROOMS.get(this.env.ROOMS.idFromName(name));
   }
 
+  // direct messages: only friends can open one
+  async pal(a, b) {
+    await this.ctx.storage.put("pal:" + [a, b].sort().join(":"), true);
+  }
+
+  async openDm(a, b) {
+    if (!(await this.ctx.storage.get("pal:" + [a, b].sort().join(":")))) {
+      const x = await this.ctx.storage.get("acct:" + a), y = await this.ctx.storage.get("acct:" + b);
+      const lists = (from, pid) => String(from?.data?.chatMenuFriends || "").includes(`"${pid}"`);
+      if (!lists(x, b) || !lists(y, a)) return false;
+    }
+    await this.ctx.storage.put("dm:" + [a, b].sort().join(":"), true);
+    await this.ctx.storage.delete("unread:" + a + ":" + b);
+    return true;
+  }
+
+  async unread(to, from) {
+    await this.ctx.storage.put("unread:" + to + ":" + from, true);
+  }
+
   async register(name, owner) {
     await this.ctx.storage.put("srv:" + name, owner);
   }
@@ -186,7 +218,10 @@ export class ChatRoom extends DurableObject {
       if (a) {
         a.banned = action === "unban" ? 0 : hours > 0 ? Date.now() + hours * 3600000 : 8e12;
         await store.put("acct:" + pid, a);
-        if (action === "ban") for (const key of (await store.list({ prefix: "srv:" })).keys()) await this.room(key.slice(4)).eject(pid);
+        if (action === "ban") {
+          for (const key of (await store.list({ prefix: "srv:" })).keys()) await this.room(key.slice(4)).eject(pid);
+          for (const key of (await store.list({ prefix: "dm:" })).keys()) if (key.includes(pid)) await this.room(key).eject(pid);
+        }
       }
       action = "users";
     }
@@ -240,7 +275,7 @@ export class ChatRoom extends DurableObject {
     }
     if (url.pathname === "/exists") return new Response((await this.ctx.storage.get("owner")) ? "yes" : "no", { headers: CORS });
     if (url.pathname === "/upload" && request.method === "POST") return this.upload(request, url);
-    if (url.pathname === "/file") return this.download(url.searchParams.get("id"));
+    if (url.pathname === "/file") return this.download(url.searchParams.get("id"), request.headers.get("Range"));
     if (request.headers.get("Upgrade") !== "websocket") return new Response("Not found", { status: 404 });
     const [client, server] = Object.values(new WebSocketPair());
     const account = await this.whoIs(url.searchParams.get("token"));
@@ -248,15 +283,23 @@ export class ChatRoom extends DurableObject {
     const { pid } = account;
     const channel = (url.searchParams.get("channel") || "general").slice(0, 20);
     const name = account.name;
+    const room = url.searchParams.get("room");
+    const dm = room.startsWith("dm:") ? room.split(":").slice(1) : null;
+    const global = this.env.ROOMS.get(this.env.ROOMS.idFromName("@global"));
+    if (dm) {
+      const other = dm.find((p) => p !== pid);
+      if (dm.length !== 2 || !dm.includes(pid) || !other || room !== "dm:" + [...dm].sort().join(":") || !(await global.openDm(pid, other))) return new Response("Friends only", { status: 403 });
+      await this.ctx.storage.put("dm", dm);
+    }
     this.ctx.acceptWebSocket(server);
     server.serializeAttachment({ id: crypto.randomUUID(), pid, channel, name, last: 0, call: false });
     if (((await this.ctx.storage.get("ban:" + pid)) || 0) > Date.now()) {
       server.send(JSON.stringify({ type: "kicked" }));
       server.close(4001, "kicked");
     } else {
-      if (!(await this.ctx.storage.get("owner"))) await this.ctx.storage.put("owner", pid);
+      if (!dm && !(await this.ctx.storage.get("owner"))) await this.ctx.storage.put("owner", pid);
       server.send(JSON.stringify({ type: "you", pid }));
-      await this.env.ROOMS.get(this.env.ROOMS.idFromName("@global")).register(url.searchParams.get("room").slice(0, 60), await this.ctx.storage.get("owner"));
+      if (!dm) await global.register(url.searchParams.get("room").slice(0, 60), await this.ctx.storage.get("owner"));
       await this.hello(server, pid);
       for (const profile of (await this.ctx.storage.list({ prefix: "pr:" })).values()) server.send(JSON.stringify(profile));
       await this.history(server, channel);
@@ -267,6 +310,7 @@ export class ChatRoom extends DurableObject {
   }
 
   async channels() {
+    if (await this.ctx.storage.get("dm")) return ["general"];
     return (await this.ctx.storage.get("channels")) || CHANNELS;
   }
 
@@ -318,46 +362,83 @@ export class ChatRoom extends DurableObject {
 
   async upload(request, url) {
     const fail = (text, status) => new Response(text, { status, headers: CORS });
-    const pid = (await this.whoIs(url.searchParams.get("token")))?.pid;
-    const max = (await this.plusFor(pid)) ? 5 * MAX : MAX;
-    if (Number(request.headers.get("Content-Length")) > max) return fail("File too big", 413);
-    const bytes = new Uint8Array(await request.arrayBuffer());
-    if (!bytes.length || bytes.length > max) return fail("Empty or too big", 413);
+    const q = url.searchParams, store = this.ctx.storage;
+    const pid = (await this.whoIs(q.get("token")))?.pid;
     const who = this.live().map((s) => s.deserializeAttachment()).find((a) => a.pid === pid);
     if (!who) return fail("Not connected", 403);
-    if (((await this.ctx.storage.get("muted")) || []).includes(pid)) return fail("You are muted", 403);
-    this.uploads ||= new Map();
-    const recent = (this.uploads.get(pid) || []).filter((t) => Date.now() - t < 60000);
-    if (recent.length >= 40) return fail("Too many files, wait a minute", 429);
-    this.uploads.set(pid, [...recent, Date.now()]);
-    if (await this.bad(url.searchParams.get("name") || "")) return fail("Blocked by moderation", 400);
-    const id = crypto.randomUUID();
-    const file = {
-      id,
-      name: (url.searchParams.get("name") || "file").slice(0, 80),
-      type: (request.headers.get("Content-Type") || "application/octet-stream").slice(0, 100),
-      parts: Math.ceil(bytes.length / PART),
-    };
-    for (let i = 0; i < file.parts; i++) await this.ctx.storage.put(`f:${id}:${i}`, bytes.slice(i * PART, (i + 1) * PART));
-    await this.ctx.storage.put("m:" + id, file);
-    await this.post((url.searchParams.get("channel") || "general").slice(0, 20), { pid, user: who.name, text: "", file, time: Date.now() });
+    if (((await store.get("muted")) || []).includes(pid)) return fail("You are muted", 403);
+    const id = q.get("id") || "", size = Number(q.get("size")), part = Number(q.get("part"));
+    if (!/^[0-9a-f-]{36}$/.test(id) || !(size > 0) || (await store.get("m:" + id))) return fail("Bad upload", 400);
+    const parts = Math.ceil(size / PART);
+    let pending = await store.get("u:" + id);
+    if (pending && (pending.pid !== pid || pending.size !== size)) return fail("Bad upload", 400);
+    if (!pending) {
+      if (size > ((await this.plusFor(pid)) ? 20 * MAX : MAX)) return fail("File too big", 413);
+      if (await this.bad(q.get("name") || "")) return fail("Blocked by moderation", 400);
+      // clear out unfinished uploads so they do not fill your storage
+      let mine = 0;
+      for (const [key, old] of await store.list({ prefix: "u:" })) {
+        if (Date.now() - old.time > 3600000) await this.discard(key.slice(2), Math.ceil(old.size / PART));
+        else if (old.pid === pid) mine++;
+      }
+      if (mine >= 3) return fail("Too many unfinished uploads, try again later", 429);
+      pending = { pid, size, time: Date.now() };
+      await store.put("u:" + id, pending);
+    }
+    if (!q.get("done")) {
+      if (!(Number.isInteger(part) && part >= 0 && part < parts)) return fail("Bad part", 400);
+      const bytes = new Uint8Array(await request.arrayBuffer());
+      if (bytes.length !== Math.min(PART, size - part * PART)) return fail("Bad part size", 400);
+      await store.put(`f:${id}:${part}`, bytes);
+      return new Response("ok", { headers: CORS });
+    }
+    for (let i = 0; i < parts; i++) if (!(await store.get(`f:${id}:${i}`))) return fail("Part missing", 409);
+    const file = { id, size, parts, name: (q.get("name") || "file").slice(0, 80), type: (q.get("type") || "application/octet-stream").slice(0, 100) };
+    await store.put("m:" + id, file);
+    await store.delete("u:" + id);
+    await this.post((q.get("channel") || "general").slice(0, 20), { pid, user: who.name, text: "", file, time: Date.now() });
     return new Response("ok", { headers: CORS });
   }
 
-  async download(id) {
-    const file = await this.ctx.storage.get("m:" + id);
+  async discard(id, parts) {
+    for (let i = 0; i < parts; i++) await this.ctx.storage.delete(`f:${id}:${i}`);
+    await this.ctx.storage.delete("u:" + id);
+  }
+
+  async download(id, range) {
+    const store = this.ctx.storage;
+    const file = await store.get("m:" + id);
     if (!file) return new Response("Gone", { status: 404, headers: CORS });
-    const chunks = [];
-    for (let i = 0; i < file.parts; i++) chunks.push(await this.ctx.storage.get(`f:${id}:${i}`));
+    const size = file.size || (file.parts - 1) * PART + (await store.get(`f:${id}:${file.parts - 1}`)).length;
     const media = /^(image\/(png|jpe?g|gif|webp)|video\/|audio\/)/.test(file.type);
-    return new Response(new Blob(chunks), { headers: {
+    const headers = {
       ...CORS,
       "Content-Type": media ? file.type : "application/octet-stream",
       "Content-Disposition": `${media ? "inline" : "attachment"}; filename*=UTF-8''${encodeURIComponent(file.name)}`,
       "X-Content-Type-Options": "nosniff",
-    } });
+      "Accept-Ranges": "bytes",
+    };
+    let start = 0, end = size - 1, status = 200;
+    const m = /^bytes=(\d*)-(\d*)$/.exec(range || "");
+    if (m && (m[1] || m[2])) {
+      start = m[1] ? Number(m[1]) : Math.max(0, size - Number(m[2]));
+      if (m[1] && m[2]) end = Math.min(end, Number(m[2]));
+      if (start > end) return new Response(null, { status: 416, headers: { ...headers, "Content-Range": `bytes */${size}` } });
+      status = 206;
+      headers["Content-Range"] = `bytes ${start}-${end}/${size}`;
+    }
+    // send one piece at a time so a big file never has to fit in memory
+    const { readable, writable } = new FixedLengthStream(end - start + 1);
+    const writer = writable.getWriter();
+    (async () => {
+      for (let i = Math.floor(start / PART); i * PART <= end; i++) {
+        const chunk = await store.get(`f:${id}:${i}`);
+        await writer.write(chunk.subarray(Math.max(0, start - i * PART), Math.min(chunk.length, end - i * PART + 1)));
+      }
+      await writer.close();
+    })().catch((e) => writer.abort(e));
+    return new Response(readable, { status, headers });
   }
-
   async post(channel, message) {
     const key = "history:" + channel;
     const history = (await this.ctx.storage.get(key)) || [];
@@ -370,6 +451,9 @@ export class ChatRoom extends DurableObject {
     }
     await this.ctx.storage.put(key, history);
     this.send(message, (a) => a.channel === channel);
+    const dm = await this.ctx.storage.get("dm");
+    const other = dm?.find((p) => p !== message.pid);
+    if (other && !this.live().some((s) => s.deserializeAttachment().pid === other)) await this.env.ROOMS.get(this.env.ROOMS.idFromName("@global")).unread(other, message.pid);
   }
 
   send(data, match = () => true) {
@@ -425,6 +509,7 @@ export class ChatRoom extends DurableObject {
       if (!name) return;
       await store.delete(`fr:${me.pid}:${to}`);
       if (data.type === "decline") return;
+      await this.env.ROOMS.get(this.env.ROOMS.idFromName("@global")).pal(me.pid, to);
       tell(me.pid, { type: "friend", pid: to, name });
       if (this.live().some((s) => s.deserializeAttachment().pid === to)) return tell(to, { type: "friend", pid: me.pid, name: me.name });
       return store.put(`ok:${to}:${me.pid}`, me.name);

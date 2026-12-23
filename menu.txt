@@ -88,6 +88,7 @@
   .fx-gold { color: #ffd166; font-weight: 700; } .fx-neon { color: #39ff14; text-shadow: 0 0 6px #39ff14; font-weight: 700; }
   .fx-rainbow { background: linear-gradient(90deg, #ff5c7a, #ffd166, #5ad1c0, #8b8bff); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 700; }
   .deco-gold { box-shadow: 0 0 0 2px #ffd166, 0 0 8px #ffd166; } .deco-fire { box-shadow: 0 0 0 2px #ff5722, 0 0 10px #ff9800; } .deco-ice { box-shadow: 0 0 0 2px #9be8ff, 0 0 10px #4fc3f7; }
+  #dms { position: absolute; inset: 92px 8px 8px 64px; overflow: auto; padding: 14px; border-radius: 8px; background: #161b2b; } #dms button { display: block; width: 100%; text-align: left; } .min > #dms { display: none !important; }
   #help p { margin: 8px 0; }
   .big { width: 96px; height: 96px; }
   #card { position: absolute; inset: 92px 8px 8px; overflow: auto; padding: 14px; border-radius: 8px; background: #161b2b; text-align: center; overflow-wrap: anywhere; } .min > #card { display: none !important; }
@@ -101,14 +102,14 @@
   <header><h1></h1><button id="ppl">People</button><button id="pfp">Profile</button><input type="file" id="pic" accept="image/*" hidden><button id="call">Call</button><button id="q" aria-label="Tutorial">?</button><button id="min" aria-label="Minimize">_</button><button id="x" aria-label="Close">✕</button></header>
   <div id="rail"></div><nav></nav><div id="log" aria-live="polite"></div>
   <footer><button id="attach" aria-label="Send a file">＋</button><input type="text" id="msg" maxlength="500" placeholder="Message"><button id="send" class="on">Send</button><input type="file" id="file" hidden></footer>
-  <div id="list" hidden></div><div id="card" hidden></div>
+  <div id="list" hidden></div><div id="dms" hidden></div><div id="card" hidden></div>
   <div id="servers" hidden><button id="shut">✕ Close</button>
   <div id="home"><h1>Add a server</h1><p><button id="gocreate" class="on">Create My Own</button></p><p><button id="gojoin">Join a Server</button></p></div>
   <div id="cform"><h1>Create your server</h1><p>Server name</p><input type="text" id="sname" maxlength="30"> <button id="create" class="on">Create</button></div>
   <div id="jform"><h1>Join a server</h1><p>Invite code</p><input type="text" id="slink" placeholder="chatroom/server-name"> <button id="joinsrv" class="on">Join Server</button></div>
   <div id="manage"><h1 id="mname"></h1><p><button id="invite" class="on">Copy invite</button> <button id="leave" class="red">Leave server</button></p><div id="settings" hidden><h1>Server settings</h1><p>Server picture</p><button id="iconpick" class="on">Choose picture</button> <button id="iconclear">Remove</button><input type="file" id="iconfile" accept="image/*" hidden><p>Channels</p><div id="chlist"></div><input type="text" id="cname" maxlength="20" placeholder="New channel"> <button id="addch" class="on">Add channel</button><p>Chat moderation</p><button id="modbtn"></button><p>Extra blocked words (commas between)</p><input type="text" id="words"> <button id="savewords" class="on">Save words</button></div></div>
   <p id="smsg" aria-live="polite"></p></div>
-  <div id="plus" hidden><h1>★ Chat+</h1><p>100 servers, name effects, profile decorations and 50 MB files.</p><div id="buy"><p>Pay the seller, then tap Request. They will give you a code.</p><button id="preq" class="on">Request membership</button><p><input type="text" id="pcode" maxlength="8" placeholder="Your code"> <button id="pclaim">Claim</button></p></div><div id="perks" hidden><p>Name effect</p><select id="effect"><option value="">None</option><option value="gold">Gold</option><option value="rainbow">Rainbow</option><option value="neon">Neon</option></select><p>Decoration</p><select id="deco"><option value="">None</option><option value="gold">Gold ring</option><option value="fire">Fire ring</option><option value="ice">Ice ring</option></select></div><p id="pmsg" aria-live="polite"></p><button id="pclose">Close</button></div>
+  <div id="plus" hidden><h1>★ Chat+</h1><p>100 servers, name effects, profile decorations and 200 MB files.</p><div id="buy"><p>Pay the seller, then tap Request. They will give you a code.</p><button id="preq" class="on">Request membership</button><p><input type="text" id="pcode" maxlength="8" placeholder="Your code"> <button id="pclaim">Claim</button></p></div><div id="perks" hidden><p>Name effect</p><select id="effect"><option value="">None</option><option value="gold">Gold</option><option value="rainbow">Rainbow</option><option value="neon">Neon</option></select><p>Decoration</p><select id="deco"><option value="">None</option><option value="gold">Gold ring</option><option value="fire">Fire ring</option><option value="ice">Ice ring</option></select></div><p id="pmsg" aria-live="polite"></p><button id="pclose">Close</button></div>
   <div id="help" hidden><h1>How to use the chat</h1>
   <p><b>Chat:</b> pick a channel at the top, type and tap Send.</p>
   <p><b>Photos, videos and files:</b> tap ＋ and choose one (10 MB max).</p>
@@ -167,7 +168,7 @@
     for (const [pid, name] of Object.entries(friends)) {
       const row = el("div", {});
       row.append(button((names[pid] || name) + (people.some((p) => p.pid === pid) ? " (here now)" : ""), () => openProfile(pid)),
-        button("Remove", () => { delete friends[pid]; save("chatMenuFriends", JSON.stringify(friends)); renderPeople(); }));
+        button("Remove", () => { delete friends[pid]; api({ action: "unfriend", session: token, username: pid }); save("chatMenuFriends", JSON.stringify(friends)); renderPeople(); }));
       rows.push(row);
     }
     if (rows.length === 1) rows.push(el("p", { textContent: "Tap someone’s name to add them." }));
@@ -318,7 +319,7 @@
     if (!code) return;
     room = code; channelName = channel;
     root.querySelectorAll("nav button").forEach((b) => (b.className = b === button ? "on" : ""));
-    $("header h1").textContent = "# " + channel + " · " + code;
+    $("header h1").textContent = isDm() ? "@ " + dmName : "# " + channel + " · " + code;
     $("#log").textContent = "";
     if (tell({ type: "channel", channel })) return;
     if (socket) { socket.onclose = socket.onmessage = null; socket.close(); }
@@ -351,18 +352,31 @@
     note("Sending " + file.name + "…");
     const status = $("#log").lastChild;
     const [blob, name] = file.type.startsWith("image/") ? await shrink(file) : [file, file.name];
-    const max = (plus ? 50 : 10) * 1024 * 1024;
-    let problem = plus ? "That file is over 50 MB." : "That file is over 10 MB. Chat+ allows 50 MB.";
-    for (let tries = 0; blob.size <= max && tries < 5; tries++) {
-      try {
-        if (channel === channelName && socket.readyState > 1) reconnect();
-        const res = await fetch(`${HTTP}/upload?${target}&name=${encodeURIComponent(name)}`,
-          { method: "POST", headers: { "Content-Type": blob.type || "application/octet-stream" }, body: blob });
-        if (res.ok) return status.remove();
-        problem = await res.text();
-        if (res.status !== 429 && problem !== "Not connected") break;
-      } catch { problem = "No connection to the server."; }
-      await wait(2200);
+    await member("status");
+    const max = (plus ? 200 : 10) * 1024 * 1024, PART = 1024 * 1024;
+    let problem = plus ? "That file is over 200 MB." : "That file is over 10 MB. Chat+ allows 200 MB.";
+    if (blob.size && blob.size <= max) {
+      const info = `${target}&id=${crypto.randomUUID()}&size=${blob.size}&name=${encodeURIComponent(name)}&type=${encodeURIComponent(blob.type)}`;
+      const total = Math.ceil(blob.size / PART);
+      const send = async (extra, body) => {
+        for (let tries = 0; tries < 5; tries++) {
+          try {
+            if (channel === channelName && socket?.readyState > 1) reconnect();
+            const res = await fetch(`${HTTP}/upload?${info}${extra}`, { method: "POST", body });
+            if (res.ok) return true;
+            problem = await res.text();
+            if (res.status !== 429 && problem !== "Not connected") return false;
+          } catch { problem = "No connection to the server."; }
+          await wait(2200);
+        }
+        return false;
+      };
+      let ok = true;
+      for (let i = 0; ok && i < total; i++) {
+        status.textContent = `Sending ${name}… ${Math.round((i / total) * 100)}%`;
+        ok = await send("&part=" + i, blob.slice(i * PART, (i + 1) * PART));
+      }
+      if (ok && (await send("&done=1"))) return status.remove();
     }
     status.remove();
     note("Not sent: " + problem);
@@ -390,7 +404,7 @@
       if (!fresh) return;
       if (!mic) return fresh.getTracks().forEach((t) => t.stop());
       mic = fresh;
-      Object.values(peers).forEach((p) => p.pc.getTransceivers().find((t) => t.receiver.track.kind === "audio")?.sender.replaceTrack(fresh.getAudioTracks()[0]));
+      Object.values(peers).forEach((p) => p.pc.getSenders().find((s) => s.track?.kind === "audio" || p.pc.getTransceivers().some((t) => t.sender === s && t.receiver.track.kind === "audio"))?.replaceTrack(fresh.getAudioTracks()[0]));
       update();
     }
   }
@@ -414,12 +428,12 @@
   function openProfile(pid) {
     const title = el("h1", {});
     title.append(styled(pid, names[pid] || people.find((p) => p.pid === pid)?.name || "Guest"));
-    const person = people.find((p) => p.pid === pid);
     const pic = face(pid);
     pic.className = "av big";
     $("#card").replaceChildren(pic, title, el("p", { textContent: bios[pid] || "No bio yet." }),
       button("Close", () => ($("#card").hidden = true)));
     if (pid !== myId && !friends[pid]) $("#card").append(button("Add friend", (e) => { if (tell({ type: "befriend", to: pid })) e.target.textContent = "Request sent"; }, "on"));
+    if (pid !== myId && friends[pid]) $("#card").append(button("Message", () => openDM(pid, names[pid] || friends[pid]), "on"));
     $("#card").hidden = false;
   }
   root.addEventListener("click", (e) => { const t = e.target.closest("[data-pid]"); if (t) openProfile(t.dataset.pid); });
@@ -466,13 +480,13 @@
   }
   $("#share").onclick = async () => {
     if (screen) return setScreen(null);
-    if (!navigator.mediaDevices.getDisplayMedia) return note("This phone's browser can't share its screen. It needs an iPhone on iOS 27 or later, or a computer.");
+    if (!navigator.mediaDevices.getDisplayMedia) return note("This browser can't share its screen. Try a computer.");
     try {
       const stream = await navigator.mediaDevices.getDisplayMedia({ video: true });
       if (!mic) return stream.getTracks().forEach((t) => t.stop());
-      stream.getVideoTracks()[0].onended = () => { setScreen(null); note("Your screen share stopped. Tap Share screen to start it again."); };
+      stream.getVideoTracks()[0].onended = () => setScreen(null);
       setScreen(stream);
-    } catch (e) { note(/Android/i.test(navigator.userAgent) || e.name === "NotSupportedError" ? "This phone's browser can't share its screen. It needs an iPhone on iOS 27 or later, or a computer." : "Screen sharing was not allowed."); }
+    } catch { note("Screen sharing was not allowed."); }
   };
 
   const getMic = () => navigator.mediaDevices.getUserMedia({ audio: true });
@@ -561,6 +575,7 @@
   window.__chatMenu = () => {
     hangUp();
     clearInterval(beat);
+    clearInterval(mail);
     document.removeEventListener("visibilitychange", wake);
     if (socket) { socket.onclose = null; socket.close(); }
     host.remove();
@@ -576,6 +591,7 @@
   let view = "home";
   function showView(next) {
     view = next;
+    $("#dms").hidden = true;
     ["home", "cform", "jform", "manage"].forEach((id) => ($("#" + id).hidden = id !== next));
     $("#mname").textContent = code;
     $("#smsg").textContent = "";
@@ -598,6 +614,38 @@
     } catch { note("That picture could not be used."); }
   };
 
+  let unread = [];
+  const isDm = () => code.startsWith("dm:");
+
+  function renderDms() {
+    const rows = Object.entries(friends).map(([pid, name]) => button("@ " + (names[pid] || name) + (unread.includes(pid) ? "  • new" : ""), () => openDM(pid, names[pid] || name)));
+    if (!rows.length) rows.push(el("p", { textContent: "Add a friend first: tap their name in a server, then Add friend." }));
+    $("#dms").replaceChildren(el("h1", { textContent: "Direct messages" }), ...rows, button("✕ Close", () => ($("#dms").hidden = true)));
+  }
+
+  let dmName = "";
+  function openDM(pid, name) {
+    hangUp();
+    if (socket) { socket.onclose = socket.onmessage = null; socket.close(); socket = null; }
+    code = "dm:" + [account.pid, pid].sort().join(":");
+    dmName = name; people = []; inCall = []; requests = {}; channels = ["general"]; mod = { on: false, words: [] };
+    renderPeople(); renderCall(); renderSettings(); renderNav();
+    join("general", $("nav button"));
+    unread = unread.filter((p) => p !== pid);
+    api({ action: "read", session: token, username: pid });
+    listServers();
+    $("#dms").hidden = $("#card").hidden = $("#list").hidden = $("#servers").hidden = true;
+  }
+
+  async function inbox() {
+    const result = await api({ action: "inbox", session: token });
+    if (!result.ok) return;
+    unread = result.from;
+    listServers();
+    if (!$("#dms").hidden) renderDms();
+  }
+  const mail = setInterval(inbox, 30000);
+
   function listServers() {
     const icons = mine_.map((name) => {
       const icon = button(name.split("-").map((w) => w[0]).join("").slice(0, 2).toUpperCase(), () => openServer(name), name === code ? "on" : "");
@@ -611,7 +659,11 @@
     const gear = button("⚙", () => showView("manage"));
     gear.id = "gear";
     gear.hidden = !code;
-    $("#rail").replaceChildren(...icons, add, gear);
+    const chats = button(unread.length ? "💬•" : "💬", () => { $("#dms").hidden = !$("#dms").hidden; $("#servers").hidden = true; renderDms(); }, isDm() ? "on" : "");
+    chats.id = "dmbtn";
+    chats.setAttribute("aria-label", "Direct messages");
+    gear.hidden = !code || isDm();
+    $("#rail").replaceChildren(chats, ...icons, add, gear);
   }
 
   function openServer(name) {
@@ -662,6 +714,7 @@
     $("#" + id).onchange = (e) => { save(key, e.target.value); sendProfile(); };
   }
   member("status");
+  inbox();
   $("#gocreate").onclick = () => showView("cform");
   $("#gojoin").onclick = () => showView("jform");
   $("#shut").onclick = () => ($("#servers").hidden = true);
