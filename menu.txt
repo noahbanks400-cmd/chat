@@ -95,13 +95,17 @@
   #shopbody { flex: 1; overflow: auto; padding: 8px 10px; display: flex; flex-direction: column; gap: 8px; } #shopbody > * { flex: none; }
   #shop .item { display: flex; align-items: center; gap: 12px; padding: 12px; background: #252d45; border-radius: 12px; } #shop .info { flex: 1; min-width: 0; } #shop .info b { display: block; } #shop progress { width: 100%; height: 6px; accent-color: #5ad1c0; }
   #shop button.on { background: #5865f2; } #shop button:disabled { opacity: .4; cursor: default; }
+  .token-box { display: flex; flex-direction: column; gap: 8px; padding: 12px; border: 2px solid #ffd166; border-radius: 12px; background: #3a3117; }
+  .acts, .reacts { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; } .acts button, .reacts button { padding: 4px 8px; background: #2c3454; } .reacts button.on { background: #5865f2; }
   .result { text-align: center; padding: 16px; border-radius: 12px; background: #10131f; font-weight: 700; } .big-roll { font-size: 18px; font-weight: 700; padding: 14px; }
   .pv { flex: none; display: inline-flex; align-items: center; justify-content: center; width: 32px; height: 32px; font-weight: 700; } .pv.round { border-radius: 50%; background: #5ad1c0; } .pv.wide { width: 48px; border-radius: 6px; } #shopmsg { padding: 8px 12px; min-height: 36px; text-align: center; color: #ffd166; }
   .fx-candy { color: #ff79c6; text-shadow: 0 0 6px #8be9fd; font-weight: 700; } .deco-pink { box-shadow: 0 0 0 2px #ff79c6, 0 0 8px #ff79c6; } .deco-sky { box-shadow: 0 0 0 2px #8be9fd, 0 0 8px #8be9fd; } .ban-night { background: linear-gradient(120deg, #0f2027, #2c5364); }
   .av { width: 34px; height: 34px; }
-  .hat { display: inline-block; position: relative; width: 34px; height: 34px; margin: 0 6px 0 -40px; vertical-align: middle; pointer-events: none; background: no-repeat right -5px top -7px / 26px; }
-  .hat.snow { background-position: center bottom -5px; background-size: 42px; }
-  .hat.big-hat { width: 96px; height: 96px; margin-left: -102px; background-position: right -14px top -18px; background-size: 64px; } .hat.big-hat.snow { background-position: center bottom -14px; background-size: 116px; }
+  .hat { display: inline-block; position: relative; width: 34px; height: 34px; margin: 0 6px 0 -40px; vertical-align: middle; pointer-events: none; background-size: 0 0 !important; background-repeat: no-repeat; }
+  .hat::before { content: ""; position: absolute; left: 9px; top: -12px; width: 16px; height: 16px; background: center / contain no-repeat; background-image: inherit; }
+  .hat.snow::before { top: -10px; }
+  .hat.big-hat { width: 96px; height: 96px; margin-left: -102px; } .hat.big-hat::before { left: 27px; top: -32px; width: 42px; height: 42px; } .hat.big-hat.snow::before { top: -28px; }
+  #win #card, #win #setup { padding-top: 40px; }
   .pv.art { width: 40px; height: 40px; background: center / contain no-repeat; }
   .myth { animation: myth 2s linear infinite; font-weight: 700; } @keyframes myth { to { filter: hue-rotate(360deg); } }
   .fx-rainbow { background: linear-gradient(90deg, #ff5c7a, #ffd166, #5ad1c0, #8b8bff); -webkit-background-clip: text; background-clip: text; color: transparent; font-weight: 700; }
@@ -114,6 +118,37 @@
   #screens { position: fixed; z-index: 2147483647; left: 8px; top: 8px; width: 300px; max-height: 50vh; overflow: auto; padding: 8px; background: #161b2b; border: 2px solid #5ad1c0; border-radius: 10px; }
   #screens video { width: 100%; background: #000; }
   @media (max-width: 850px) { #screens { left: auto; top: auto; right: 8px; bottom: 8px; width: calc(100vw - 214px); max-height: 32vh; } }
+  /* clean theme */
+  #win, #shop, #vc, #screens { border: 1px solid #3a4266; border-radius: 16px; box-shadow: 0 18px 50px #000a; }
+  #win { top: 10px; right: 6px; width: min(620px, calc(100vw - 12px)); height: min(640px, 88vh); height: min(640px, 88dvh); grid-template-columns: 56px 96px minmax(0, 1fr); }
+  header { height: 92px; align-content: center; justify-content: flex-end; gap: 6px; padding: 8px 10px; border-bottom: 1px solid #2c3454; }
+  header h1 { font-size: 16px; font-weight: 700; padding: 0 4px; }
+  header button { background: #252d45; border-radius: 999px; padding: 7px 11px; }
+  button { border-radius: 10px; padding: 8px 12px; font-weight: 600; transition: background .15s; }
+  button:hover { background: #3a4470; } button.on { background: #5865f2; } button.red { background: #c2414b; } button:disabled { opacity: .45; cursor: default; }
+  input[type=text], input[type=password], select { font-size: 16px; padding: 10px 12px; margin: 0 0 6px; border: 1px solid #3a4266; border-radius: 10px; background: #10131f; max-width: 100%; }
+  #list, #setup, #servers, #plus, #help, #dms, #card { inset: 100px 8px 8px; padding: 16px; border: 1px solid #3a4266; border-radius: 14px; background: #1a2032; z-index: 2; }
+  #plus { z-index: 3; }
+  #servers, #dms { left: 64px; }
+  #list h1, #setup h1, #servers h1, #plus h1, #help h1, #dms h1 { font-size: 17px; font-weight: 700; margin: 4px 0 10px; }
+  #setup p, #servers p, #plus p { margin: 12px 0 6px; }
+  #setup input[type=text], #setup input[type=password] { width: 100%; }
+  #setup #plusbtn, #setup #shopbtn { background: #252d45; margin: 4px 4px 0 0; }
+  #list > div:not(.x), #who > div { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 13px 8px 8px; margin-bottom: 6px; background: #252d45; border-radius: 12px; }
+  nav button { padding: 9px 8px; margin-bottom: 2px; color: #aab3d1; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; } nav button.on { background: #313a57; color: #fff; }
+  .msg { position: relative; flex: none; padding: 12px 8px 4px 52px; min-height: 52px; border-radius: 10px; margin-bottom: 4px; }
+  .msg:hover { background: #252d45; }
+  .msg > img.av, .msg > .hat { position: absolute; left: 8px; top: 14px; margin: 0; }
+  .msg small { font-size: 12px; color: #8f9ac0; } .msg a { color: #8ab4ff; }
+  footer { flex-wrap: nowrap; padding: 8px; gap: 6px; border-top: 1px solid #2c3454; }
+  footer input[type=text] { margin: 0; border-radius: 999px; }
+  #attach { background: #252d45; border-radius: 999px; }
+  #vc button { margin: 4px 4px 0 0; background: #252d45; }
+  @media (max-width: 850px) {
+    #vc { left: 6px; right: 6px; bottom: 6px; width: auto; max-height: 150px; }
+    #win.incall { height: min(640px, calc(100vh - 176px)); height: min(640px, calc(100dvh - 176px)); }
+    #screens { left: auto; top: auto; right: 6px; bottom: 164px; width: 62vw; max-height: 34vh; }
+  }
   [hidden] { display: none !important; }
   </style>
   <div id="win">
@@ -136,6 +171,7 @@
   <p><b>Photos, videos and files:</b> tap ＋ and choose one (10 MB max).</p>
   <p><b>Calls:</b> tap Call. Friends in the same channel tap Call to join (6 people max). Tap Hang up to leave. You stay in the call when you change channel or server, until you hang up. Sharing your screen needs an iPhone on iOS 27 or later, or a computer.</p>
   <p><b>Profile picture:</b> tap Profile to set your name, bio and photo.</p><p><b>Servers:</b> tap a round icon to switch, + to create or join, and ⚙ for invites and settings.</p>
+  <p><b>Messages:</b> tap a message to react or delete it.</p>
   <p><b>Owner:</b> the first person in a room owns it and can mute or kick (10 minutes) from People.</p>
   <p><b>Safety:</b> only share your room code with people you know.</p>
   <button id="ok">Got it</button></div>
@@ -222,6 +258,7 @@
     "1f33a": petals(5, 8, 6.5, 8, "#ff006e") + C(16, 16, 4, "#9d0208") + L("M16 16L27 4", "#ffd60a") + C(27, 4, 2.5, "#ffd60a"),
     "1f381": P("M5 14H27V30H5Z", "#d00000") + P("M3 9H29V15H3Z", "#ef233c") + P("M13 9H19V30H13Z", "#ffd60a") + E(11, 6, 5, 3, "#ffd60a", 25) + E(21, 6, 5, 3, "#ffd60a", -25) + C(16, 8, 2.5, "#ffb700"),
     "1f384": P("M13 26H19V31H13Z", "#7a4a21") + P("M16 3L24 13H21L27 20H23L30 27H2L9 20H5L11 13H8Z", "#1b8a3b") + C(12, 16, 1.8, "#ef233c") + C(20, 21, 1.8, "#ffd60a") + C(11, 24, 1.8, "#4cc9f0") + P("M16 0L17.5 3H21L18 5L19 8L16 6L13 8L14 5L11 3H14.5Z", "#ffd60a"),
+    token: C(16, 16, 15, "#b8860b") + C(16, 16, 12.5, "#ffd700") + C(16, 16, 9.5, "#ffec80") + P("M9 21L8 11L13 15L16 8L19 15L24 11L23 21Z", "#b8860b"),
     snow: P("M0 32Q1 22 9 23Q12 15 19 21Q28 18 32 32Z", "#fff") + L("M4 29Q9 26 13 29M19 27Q24 24 28 29", "#bfe3ff", 1.5) + C(7, 14, 1.2, "#fff") + C(27, 11, 1.5, "#fff") + C(17, 9, 1, "#fff"),
   };
   const artUrl = (code) => (ART[code] ? `url("data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">${ART[code]}</svg>`)}")` : "");
@@ -268,13 +305,18 @@
 
   function renderPeople() {
     const owner = people.some((p) => p.pid === myId && p.owner);
+    const staff = !isDm() && people.some((p) => p.pid === myId && (p.owner || p.mod));
     $("#list").replaceChildren(...friendRows(), ...people.map((p) => {
       const row = el("div", {});
       const av = face(p.pid);
       av.dataset.pid = p.pid;
       av.title = p.name;
       row.dataset.pid = p.pid;
-      row.append(av, styled(p.pid, p.name),  (p.owner ? " (owner)" : "") + (p.muted ? " (muted)" : "") + " ", el("small", { textContent: p.bio || bios[p.pid] || "" }));
+      row.append(av, styled(p.pid, p.name),  (p.owner ? " (owner)" : "") + (p.mod ? " (mod)" : "") + (p.timeout ? " (timed out)" : "") + (p.muted ? " (muted)" : "") + " ", el("small", { textContent: p.bio || bios[p.pid] || "" }));
+      if (staff && p.pid !== myId && !p.owner && !p.mod) {
+        const times = p.timeout ? [["End timeout", 0]] : [["Timeout 5m", 5], ["1h", 60], ["1d", 1440]];
+        for (const [text, minutes] of times) row.append(button(text, () => tell({ type: "timeout", to: p.pid, minutes })));
+      }
       if (owner && p.pid !== myId) {
         row.append(el("button", { textContent: p.muted ? "Unmute" : "Mute", onclick: () => tell({ type: "mute", pid: p.pid }) }),
           el("button", { textContent: "Kick", className: "red", onclick: () => tell({ type: "kick", pid: p.pid }) }));
@@ -285,8 +327,24 @@
 
   const note = (text) => show({ user: "System", text, time: Date.now() });
 
+  function actions(box, m) {
+    const open = box.querySelector(".acts");
+    root.querySelectorAll(".acts").forEach((a) => a.remove());
+    if (open || !m.id) return;
+    const bar = el("div", { className: "acts" });
+    for (const emoji of ["👍", "❤️", "😂", "😮", "🎉"]) bar.append(button(emoji, () => { tell({ type: "react", id: m.id, emoji }); bar.remove(); }));
+    if (m.pid === myId || people.some((p) => p.pid === myId && (p.owner || (p.mod && !isDm())))) {
+      const del = button("Delete", () => (del.dataset.sure ? tell({ type: "del", id: m.id }) : ((del.dataset.sure = 1), (del.textContent = "Confirm?"))), "red");
+      bar.append(del);
+    }
+    box.append(bar);
+    bar.scrollIntoView({ block: "nearest" });
+  }
+
   function show(m) {
     const box = el("div", { className: "msg" + (m.pid === myId ? " me" : "") });
+    if (m.id) box.dataset.mid = m.id;
+    box.onclick = (e) => { if (!e.target.closest("a, button, video, audio, small, img.av")) actions(box, m); };
     if (m.pid) { const av = face(m.pid); av.dataset.pid = m.pid; box.append(av); }
     box.append(el("small", { onclick: () => m.pid && openProfile(m.pid), textContent: " " + new Date(m.time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) }));
     box.lastChild.prepend(m.pid ? styled(m.pid, m.user) : m.user);
@@ -297,8 +355,15 @@
       else if (kind === "video" || kind === "audio") box.append(el(kind, { src, controls: true, preload: "metadata" }));
       box.append(el("a", { href: src, textContent: "Open " + m.file.name, target: "_blank", rel: "noopener" }));
     } else box.append(el("div", { textContent: m.text }));
+    const counts = Object.entries(m.reactions || {});
+    if (counts.length) {
+      const row = el("div", { className: "reacts" });
+      for (const [emoji, who] of counts) row.append(button(`${emoji} ${who.length}`, () => tell({ type: "react", id: m.id, emoji }), who.includes(myId) ? "on" : ""));
+      box.append(row);
+    }
     $("#log").append(box);
     $("#log").scrollTop = $("#log").scrollHeight;
+    return box;
   }
 
   const tell = (data) => {
@@ -379,7 +444,7 @@
     } else if (m.type === "call") { inCall = m.list; renderCall(); }
     else if (m.type === "pong") callWaiting = false;
     else if (m.type === "full") { hangUp(); note("That call is full."); }
-    else if (["muted", "kicked", "banned", "deleted"].includes(m.type)) { hangUp(); note("You were removed from the call."); }
+    else if (["muted", "kicked", "banned", "deleted", "timedout"].includes(m.type)) { hangUp(); note("You were removed from the call."); }
     else if (m.type === "left") closePeer(m.id);
     else if (m.type === "peers") { if (mic) m.ids.forEach((id) => describe(id, peer(id, true).pc)); }
     else if (m.type === "signal") {
@@ -410,6 +475,16 @@
     else if (m.type === "deleted") { socket.onclose = null; $("#leave").click(); }
     else if (m.type === "boost") { boosted = m.n; $("#boost").textContent = `⚡ Boost this server (100 coins)${m.n ? " · " + m.n + " active" : ""}`; }
     else if (m.type === "noboost") $("#smsg").textContent = "You need 100 coins to boost.";
+    else if (m.type === "gone") root.querySelector(`[data-mid="${m.id}"]`)?.remove();
+    else if (m.type === "update") {
+      const old = root.querySelector(`[data-mid="${m.message.id}"]`);
+      if (old) { const at = $("#log").scrollTop; old.replaceWith(show(m.message)); $("#log").scrollTop = at; }
+    } else if (m.type === "typing") {
+      $("#msg").placeholder = m.name + " is typing…";
+      clearTimeout(typingDone);
+      typingDone = setTimeout(() => ($("#msg").placeholder = "Message"), 3000);
+    }
+    else if (m.type === "timedout") note(m.until ? "You are timed out until " + new Date(m.until).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" }) + "." : "Your timeout ended.");
     else if (m.type === "blocked") note("Message blocked by chat moderation.");
     else if (m.type === "pong") waiting = false;
     else if (m.type === "people") { people = m.list; renderPeople(); renderSettings(); }
@@ -566,6 +641,7 @@
 
   function renderCall() {
     $("#vc").hidden = !mic;
+    $("#win").classList.toggle("incall", !!mic);
     $("#call").textContent = mic ? "Hang up" : viewCall.length ? `Join call (${viewCall.length})` : "Call";
     $("#call").className = mic ? "red" : "";
     $("#who").replaceChildren(el("small", { textContent: "In call: " + callName }), ...inCall.map((p) => {
@@ -644,6 +720,8 @@
     else note("Not connected yet.");
   };
   $("#send").onclick = sendText;
+  let typedAt = 0;
+  $("#msg").oninput = () => { if (Date.now() - typedAt > 2000 && tell({ type: "typing" })) typedAt = Date.now(); };
   $("#msg").onkeydown = (e) => { if (e.key === "Enter") sendText(); };
   ["keydown", "keyup", "keypress"].forEach((t) => host.addEventListener(t, (e) => e.stopPropagation()));
   $("#win").addEventListener("click", () => Object.values(peers).forEach((p) => p.audio.play().catch(() => {})));
@@ -679,7 +757,14 @@
     if (!result.ok) return amsg(result.error);
     restart(result.session);
   };
-  $("#logout").onclick = async () => {
+  $("#logout").onclick = async (e) => {
+    const b = e.target;
+    if (!b.dataset.sure) {
+      b.dataset.sure = 1;
+      b.textContent = "Tap again to log out";
+      setTimeout(() => { delete b.dataset.sure; b.textContent = "Log out"; }, 4000);
+      return;
+    }
     clearTimeout(saving);
     await api({ action: "save", session: account.session, data: account.data });
     await api({ action: "logout", session: account.session });
@@ -745,7 +830,7 @@
     } catch { note("That picture could not be used."); }
   };
 
-  let unread = [], boosted = 0;
+  let unread = [], boosted = 0, typingDone;
   const isDm = () => code.startsWith("dm:");
 
   function renderDms() {
@@ -923,7 +1008,7 @@
         g.font = `900 ${S * 0.085}px system-ui`;
         g.strokeText("CHAT+ TOKEN", W / 2, H * 0.76); g.fillText("CHAT+ TOKEN", W / 2, H * 0.76);
         g.font = `700 ${S * 0.04}px system-ui`;
-        const line = preview ? "Preview only" : "Chat+ is yours for free!";
+        const line = preview ? "Preview only" : "You won a Chat+ token!";
         g.strokeText(line, W / 2, H * 0.82); g.fillStyle = "#fff"; g.fillText(line, W / 2, H * 0.82);
         g.globalAlpha = 1;
         skip.textContent = "Continue";
@@ -947,7 +1032,7 @@
 
   const LABELS = { "deco:pink": "Pink ring", "deco:sky": "Sky ring", "banner:night": "Night banner", "effect:candy": "Candy name" };
   const SLOTS = { deco: "chatMenuDeco", banner: "chatMenuBanner", effect: "chatMenuEffect" };
-  let tab = "quests", wallet = null, lastRoll = "", busy = false;
+  let tab = "quests", wallet = null, lastRoll = "", busy = false, giftName = "";
   const say = (text) => ($("#shopmsg").textContent = text);
 
   function preview(id) {
@@ -1015,6 +1100,7 @@
         return box;
       });
       rows.push(el("small", { textContent: "Quests reset at midnight UTC." }));
+      rows.unshift(el("div", { className: "result", textContent: `🔥 ${d.streak}-day streak · +${Math.min(d.streak, 7) * 5} coins today` }));
     } else if (tab === "roll") {
       const r = d.rotation;
       const roll = button("Roll · Free", () => shop("roll"), "on big-roll");
@@ -1032,7 +1118,8 @@
       for (const [id, v] of Object.entries(d.potions)) {
         const detail = v.hours ? `${v.hours}h · token 1 in ${Math.round(d.odds / v.luck).toLocaleString("en-US")} · cosmetics ×${v.drops}` : "One roll · 1 in 2 chance of the Chat+ token";
         const buy = price(v.cost, () => shop("potion", id));
-        if ((v.hours && d.active) || (id === "golden" && (d.golden || plus))) buy.disabled = true;
+        if (v.hours && d.active) { buy.disabled = true; buy.textContent = "Potion active"; }
+        if (id === "golden" && d.golden) { buy.disabled = true; buy.textContent = "Ready ✓"; }
         rows.push(card(v.name, detail, buy));
       }
     } else if (tab === "store") {
@@ -1040,6 +1127,20 @@
     } else {
       rows = d.items.map((id) => card(LABELS[id] || d.names[id] || id, id.startsWith("banner") ? "Banner" : id.startsWith("deco:h-") ? "Accessory" : id.startsWith("deco") ? "Ring" : "Name effect", equip(id), preview(id)));
       if (!rows.length) rows = [el("p", { textContent: "Nothing yet. Buy something in the Shop or try a roll." })];
+    }
+    if (d.tokens) {
+      const box = el("div", { className: "token-box" });
+      const name = el("input", { type: "text", id: "giftname", placeholder: "Friend’s username", maxLength: 20, value: giftName, oninput: () => (giftName = name.value) });
+      const choose = (text, run) => {
+        const b = button(text, () => { if (b.dataset.sure) return run(); b.dataset.sure = 1; b.textContent = "Confirm?"; }, "on");
+        b.disabled = busy;
+        return b;
+      };
+      const acc = choose("Golden Token accessory", () => shop("tokenacc"));
+      if (d.items.includes("deco:h-token")) acc.disabled = true;
+      box.append(el("b", { textContent: `You have ${d.tokens} spare Chat+ token${d.tokens > 1 ? "s" : ""}` }), name,
+        choose("🎁 Gift Chat+", () => shop("gift", giftName)), acc, choose("Swap for 🪙 100,000", () => shop("tokencoins")));
+      rows.unshift(box);
     }
     $("#shopbody").replaceChildren(...rows);
   }
@@ -1057,7 +1158,7 @@
       if (action === "roll") {
         lastRoll = data.won;
         if (data.won.startsWith("JACKPOT")) { tokenCutscene(); member("status").then(sendProfile); }
-      } else if (action === "potion") say(data.won);
+      } else if (action === "potion" || action === "gift" || action.startsWith("token")) say(data.won);
       else if (action === "buy") say(data.items.length > had ? "Bought! Tap Wear to use it." : "Could not buy that.");
       else if (action === "claim") say("Claimed!");
     } catch {

@@ -105,7 +105,7 @@ export default {
     if (url.pathname === "/admin/api") {
       const given = request.headers.get("x-key") || (await request.text());
       if (!env.ADMIN_KEY || given !== encodeURIComponent(env.ADMIN_KEY)) return new Response("No", { status: 403, headers: CORS });
-      return Response.json(await global().admin(url.searchParams.get("action"), url.searchParams.get("pid"), Number(url.searchParams.get("hours"))), { headers: CORS });
+      return Response.json(await global().admin(url.searchParams.get("action"), url.searchParams.get("pid"), Number(url.searchParams.get("hours")), (url.searchParams.get("reason") || "").slice(0, 200)), { headers: CORS });
     }
     if (url.pathname === "/account" && request.method === "POST") {
       const body = await request.text();
@@ -185,7 +185,7 @@ export class ChatRoom extends DurableObject {
       }
       a.fails = 0;
       await store.put("acct:" + a.pid, a);
-      if (a.banned > Date.now()) return fail(a.banned > 4e12 ? "This account is banned." : "Banned until " + new Date(a.banned).toUTCString());
+      if (a.banned > Date.now()) return fail((a.banned > 4e12 ? "This account is banned." : "Banned until " + new Date(a.banned).toUTCString()) + (a.reason ? " Reason: " + a.reason : ""));
       return open(a);
     }
     const me = await this.who(session);
@@ -272,7 +272,13 @@ export class ChatRoom extends DurableObject {
   async purse(pid) {
     const day = new Date().toISOString().slice(0, 10);
     const p = (await this.ctx.storage.get("wal:" + pid)) || { coins: 0, items: [] };
-    if (p.day !== day) Object.assign(p, { day, have: {}, claimed: {} });
+    if (p.day !== day) {
+      // daily streak: 5 coins per day in a row, up to 35
+      const yesterday = new Date(Date.now() - 86400000).toISOString().slice(0, 10);
+      p.streak = p.day === yesterday ? (p.streak || 0) + 1 : 1;
+      p.coins += Math.min(p.streak, 7) * 5;
+      Object.assign(p, { day, have: {}, claimed: {} });
+    }
     return p;
   }
 
@@ -297,10 +303,31 @@ export class ChatRoom extends DurableObject {
     let won = "";
     const now = rotation();
     const active = () => (p.potion?.until > Date.now() ? POTIONS[p.potion.id] : null);
+    if (p.tokens > 0 && action === "tokencoins") {
+      p.tokens--;
+      p.coins += 100000;
+      won = "Token exchanged for 100,000 chat coins.";
+    }
+    if (p.tokens > 0 && action === "tokenacc" && !p.items.includes("deco:h-token")) {
+      p.tokens--;
+      p.items.push("deco:h-token");
+      (p.names ||= {})["deco:h-token"] = "Golden Token";
+      won = "You got the exclusive Golden Token accessory!";
+    }
+    if (p.tokens > 0 && action === "gift") {
+      const friend = await this.ctx.storage.get("user:" + String(item || "").trim().toLowerCase());
+      if (!friend) won = "No account has that username.";
+      else if (await this.isPlus(friend)) won = "They already have Chat+.";
+      else {
+        p.tokens--;
+        await this.ctx.storage.put("plus:" + friend, true);
+        won = "Gift sent! They now have Chat+.";
+      }
+    }
     const potion = action === "potion" && POTIONS[item];
     if (potion) {
       if (p.coins < potion.cost) won = "Not enough coins yet.";
-      else if (item === "golden" && (p.golden || (await this.isPlus(pid)))) won = p.golden ? "You already have a Golden Potion." : "You already have Chat+.";
+      else if (item === "golden" && p.golden) won = "You already have a Golden Potion. Roll to use it.";
       else if (potion.hours && active()) won = "Wait for your current potion to run out first.";
       else {
         p.coins -= potion.cost;
@@ -324,16 +351,19 @@ export class ChatRoom extends DurableObject {
       const golden = !!p.golden;
       p.golden = false;
       if (golden ? random(2) === 0 : random(Math.round(MYTHIC_ODDS / (boost?.luck || 1))) === 0) {
-        // the jackpot: free Chat+ and a mythic cosmetic
-        await this.ctx.storage.put("plus:" + pid, true);
-        won = "JACKPOT! A Chat+ token: Chat+ is now yours for free. " + give(pickOne(now.mythic));
+        // the jackpot: free Chat+ and a mythic cosmetic. Members keep the token to use how they like
+        const member = await this.isPlus(pid);
+        if (member) p.tokens = (p.tokens || 0) + 1;
+        else await this.ctx.storage.put("plus:" + pid, true);
+        won = "JACKPOT! A Chat+ token: " + (member ? "choose what to do with it above. " : "Chat+ is now yours for free. ") + give(pickOne(now.mythic));
       } else {
         const r = random(100) / (boost?.drops || 1);
         won = r < 5 ? give(pickOne(now.weekly)) : r < 25 ? give(pickOne(now.monthly)) : r < 35 ? give(pickOne(now.seasonal)) : "No cosmetic this time.";
+        if (golden) won = "Golden Potion used, no token this time. " + won;
       }
     }
     await this.ctx.storage.put("wal:" + pid, p);
-    return { won, potions: POTIONS, golden: !!p.golden, active: active() ? { name: active().name, until: p.potion.until } : null, rotation: now, names: p.names || {}, cost: ROLL_COST, odds: MYTHIC_ODDS, coins: p.coins, items: p.items, prices: SHOP, boost: BOOST,
+    return { won, streak: p.streak || 1, tokens: p.tokens || 0, potions: POTIONS, golden: !!p.golden, active: active() ? { name: active().name, until: p.potion.until } : null, rotation: now, names: p.names || {}, cost: ROLL_COST, odds: MYTHIC_ODDS, coins: p.coins, items: p.items, prices: SHOP, boost: BOOST,
       quests: QUESTS.map(([id, label, need, reward]) => ({ id, label, need, reward, have: Math.min(need, p.have[id] || 0), claimed: !!p.claimed[id] })) };
   }
 
@@ -361,7 +391,12 @@ export class ChatRoom extends DurableObject {
     await this.ctx.storage.put("srv:" + name, owner);
   }
 
-  async admin(action, pid, hours) {
+  async isMod(pid) {
+    const a = await this.ctx.storage.get("acct:" + pid);
+    return !!a?.mod;
+  }
+
+  async admin(action, pid, hours, reason) {
     const store = this.ctx.storage;
     if (action === "bless") {
       const amount = Math.floor(hours);
@@ -377,9 +412,16 @@ export class ChatRoom extends DurableObject {
       else if (await store.get("acct:" + pid)) await store.put("plus:" + pid, true);
       action = "users";
     }
+    if (action === "mod" || action === "unmod") {
+      const a = await store.get("acct:" + pid);
+      if (a) await store.put("acct:" + pid, { ...a, mod: action === "mod" });
+      action = "users";
+    }
+    if (action === "ban" && !reason.trim()) action = "users";
     if (action === "ban" || action === "unban") {
       const a = await store.get("acct:" + pid);
       if (a) {
+        a.reason = action === "unban" ? "" : reason.trim();
         a.banned = action === "unban" ? 0 : hours > 0 ? Date.now() + hours * 3600000 : 8e12;
         await store.put("acct:" + pid, a);
         if (action === "ban") {
@@ -391,7 +433,7 @@ export class ChatRoom extends DurableObject {
     }
     if (action === "users") {
       const all = [...(await store.list({ prefix: "acct:" })).values()];
-      return Promise.all(all.map(async (a) => ({ pid: a.pid, name: a.name, banned: a.banned > Date.now() ? a.banned : 0, plus: await this.isPlus(a.pid), coins: (await this.purse(a.pid)).coins })));
+      return Promise.all(all.map(async (a) => ({ pid: a.pid, name: a.name, banned: a.banned > Date.now() ? a.banned : 0, reason: a.reason || "", mod: !!a.mod, plus: await this.isPlus(a.pid), coins: (await this.purse(a.pid)).coins })));
     }
     if (action === "delserver") {
       await this.room(pid).wipe();
@@ -524,7 +566,7 @@ export class ChatRoom extends DurableObject {
     const list = new Map();
     for (const s of this.live()) {
       const a = s.deserializeAttachment();
-      if (s !== skip) list.set(a.pid, { pid: a.pid, name: a.name, owner: a.pid === owner, muted: muted.includes(a.pid) });
+      if (s !== skip) list.set(a.pid, { mod: await this.hub().isMod(a.pid), timeout: (await this.ctx.storage.get("to:" + a.pid)) > Date.now(), pid: a.pid, name: a.name, owner: a.pid === owner, muted: muted.includes(a.pid) });
     }
     this.send({ type: "people", list: [...list.values()] });
   }
@@ -535,7 +577,7 @@ export class ChatRoom extends DurableObject {
     const pid = (await this.whoIs(q.get("token")))?.pid;
     const who = this.live().map((s) => s.deserializeAttachment()).find((a) => a.pid === pid);
     if (!who) return fail("Not connected", 403);
-    if (((await store.get("muted")) || []).includes(pid)) return fail("You are muted", 403);
+    if (((await store.get("muted")) || []).includes(pid) || (await store.get("to:" + pid)) > Date.now()) return fail("You are muted or timed out", 403);
     const id = q.get("id") || "", size = Number(q.get("size")), part = Number(q.get("part"));
     if (!/^[0-9a-f-]{36}$/.test(id) || !(size > 0) || (await store.get("m:" + id))) return fail("Bad upload", 400);
     const parts = Math.ceil(size / PART);
@@ -611,6 +653,7 @@ export class ChatRoom extends DurableObject {
   }
   async post(channel, message) {
     const key = "history:" + channel;
+    message.id = crypto.randomUUID();
     const history = (await this.ctx.storage.get(key)) || [];
     history.push(message);
     while (history.length > 50) {
@@ -740,6 +783,23 @@ export class ChatRoom extends DurableObject {
       ws.serializeAttachment({ ...me, micOff: !!data.micOff, deaf: !!data.deaf, screen: !!data.screen });
       return this.calls();
     }
+    if (data?.type === "timeout") {
+      const owner = await store.get("owner");
+      const mod = await this.hub().isMod(me.pid);
+      // moderators and owners can time people out, but not each other
+      if ((await store.get("dm")) || (!mod && me.pid !== owner) || to === me.pid || to === owner || (await this.hub().isMod(to))) return;
+      const minutes = [0, 5, 60, 1440].includes(data.minutes) ? data.minutes : 5;
+      const until = minutes ? Date.now() + minutes * 60000 : 0;
+      await store.put("to:" + to, until);
+      for (const s of this.live()) {
+        if (s.deserializeAttachment().pid !== to) continue;
+        if (until) this.drop(s);
+        s.send(JSON.stringify({ type: "timedout", until }));
+      }
+      return this.people();
+    }
+    const until = await store.get("to:" + me.pid);
+    if (until > Date.now()) return ws.send(JSON.stringify({ type: "timedout", until }));
     if (muted.includes(me.pid)) return ws.send(JSON.stringify({ type: "muted" }));
     if (data?.type === "join") {
       const ids = this.live().map((s) => s.deserializeAttachment()).filter((a) => a.call && a.id !== me.id).map((a) => a.id);
@@ -755,6 +815,28 @@ export class ChatRoom extends DurableObject {
       const list = [...(await this.boosts()), Date.now() + 30 * 86400000];
       await store.put("boosts", list);
       return this.send({ type: "boost", n: list.length });
+    }
+    if (data?.type === "typing") return this.send({ type: "typing", name: me.name }, (a) => a.channel === me.channel && a.pid !== me.pid);
+    if (data?.type === "react" || data?.type === "del") {
+      const key = "history:" + me.channel;
+      const history = (await store.get(key)) || [];
+      const i = history.findIndex((m) => m.id && m.id === data.id);
+      if (i < 0) return;
+      const message = history[i];
+      if (data.type === "del") {
+        if (message.pid !== me.pid && me.pid !== (await store.get("owner")) && ((await store.get("dm")) || !(await this.hub().isMod(me.pid)))) return;
+        history.splice(i, 1);
+        await this.removeFiles([message]);
+        await store.put(key, history);
+        return this.send({ type: "gone", id: message.id }, (a) => a.channel === me.channel);
+      }
+      if (!["👍", "❤️", "😂", "😮", "🎉"].includes(data.emoji)) return;
+      message.reactions ||= {};
+      const who = message.reactions[data.emoji] || [];
+      message.reactions[data.emoji] = who.includes(me.pid) ? who.filter((p) => p !== me.pid) : [...who, me.pid];
+      if (!message.reactions[data.emoji].length) delete message.reactions[data.emoji];
+      await store.put(key, history);
+      return this.send({ type: "update", message }, (a) => a.channel === me.channel);
     }
     let text = String(data?.text || "");
     if (text.length > 500 && !(await this.plusFor(me.pid))) text = text.slice(0, 500);
